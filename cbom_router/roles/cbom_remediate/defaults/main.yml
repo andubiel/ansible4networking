@@ -1,0 +1,9 @@
+---
+# Rollback point written before any change; restored with 'configure replace' on failure
+cbom_rollback_file: bootflash:cbom-pre-remediate.cfg
+# RSA-4096 key generation can take several minutes on a busy c8000v (180 s was not enough)
+cbom_keygen_timeout: 600
+# false (default): if an applied action is still flagged after re-discovery (for example the router
+# silently dropped 'pqc mlkem768'), explain why and carry on so the post-remediation CBOM is still
+# published. true: stop the job instead, rolling back if the PQC proposal didn't take.
+cbom_remediate_strict: false

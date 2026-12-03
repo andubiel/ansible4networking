@@ -1,0 +1,45 @@
+# Router CBOM - {{ cbom_report_stage }} ({{ cbom_result.generated_at }})
+
+CycloneDX {{ cbom_result.spec_version }} (ECMA-424) cryptographic bills of materials, one per router
+(`<host>.cdx.json`), with findings and the remediation plan in `<host>.plan.json`.
+
+| Router | Model | IOS-XE | Priority | Critical | High | Medium | Quantum-vulnerable | CNSA 2.0 ready |
+|---|---|---|---|---|---|---|---|---|
+{% for s in cbom_result.fleet.hosts %}
+| {{ s.host }} | {{ s.model }} | {{ s.version }} | {{ s.priority }} | {{ s.findings.critical }} | {{ s.findings.high }} | {{ s.findings.medium }} | {{ s.quantum_vulnerable_algorithms | join(', ') }} | {{ s.cnsa2_ready }} |
+{% endfor %}
+
+Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH < 2048, cleartext);
+**high** = quantum-vulnerable asymmetric crypto (RSA, ECDSA, ECDH, DH: broken by Shor's algorithm);
+**medium** = below CNSA 2.0 symmetric/hash strength (AES-128/192, SHA-256: weakened by Grover's algorithm).
+
+{% for host, r in cbom_result.hosts.items() %}
+## {{ host }}
+
+**Priority:** {{ r.summary.priority }}  
+**PQC mitigations in place:** {{ r.summary.pqc_mitigations | join(', ') or 'none' }}
+
+### Findings
+
+| Risk | Where | Algorithm | Use | Quantum | CNSA 2.0 | Replace with |
+|---|---|---|---|---|---|---|
+{% for f in r.findings %}
+| {{ f.risk }} | {{ f.asset }} | {{ f.algorithm }} | {{ f.role | default('', true) }} | {{ 'vulnerable (' ~ f.threat ~ ')' if f.quantum_vulnerable else f.threat }} | {{ f.cnsa2 }} | {{ f.replacement | default('', true) }} |
+{% endfor %}
+
+### Remediation plan
+
+{% for a in r.plan %}
+- **{{ a.title }}** ({{ a.remediation_path }}, {{ 'automatic after approval' if a.auto else 'manual' }}{{ ', toggle `' ~ a.toggle ~ '`' if a.toggle else '' }})  
+  {{ a.why }}
+{% set cmds = (a.parents + (a.lines | map('regex_replace', '^', ' ' if a.parents else '') | list)) if a.lines else (a.suggested | default([])) %}
+{% if cmds %}
+  ```
+{% for c in cmds %}
+  {{ c }}
+{% endfor %}
+  ```
+{% endif %}
+{% endfor %}
+
+{% endfor %}

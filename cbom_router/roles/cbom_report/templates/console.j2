@@ -1,0 +1,29 @@
+===== CBOM {{ cbom_report_stage | upper }} REPORT ({{ cbom_result.generated_at }}) =====
+CycloneDX {{ cbom_result.spec_version }} files: {{ cbom_stage_dir }}{% if cbom_publish_gitea | bool and username is defined %} -> Gitea {{ cbom_gitea_dir }}/{{ cbom_report_stage }}/{% endif %}
+
+{% for host, r in cbom_result.hosts.items() %}
+--- {{ host }} ({{ r.summary.model | default('?', true) }} IOS-XE {{ r.summary.version | default('?', true) }}) ---
+Priority: {{ r.summary.priority }}
+Findings: critical={{ r.summary.findings.critical }} high={{ r.summary.findings.high }} medium={{ r.summary.findings.medium }}  | algorithms={{ r.summary.algorithms }}  | CNSA 2.0 ready: {{ r.summary.cnsa2_ready }}
+Quantum-vulnerable: {{ r.summary.quantum_vulnerable_algorithms | join(', ') or 'none' }}
+PQC mitigations: {{ r.summary.pqc_mitigations | join(', ') or 'none' }}
+{% set auto = r.plan | selectattr('auto') | list %}
+{% set manual = r.plan | rejectattr('auto') | list %}
+Automatic after approval ({{ auto | length }}):
+{% for a in auto %}
+  [{{ a.id }}] {{ a.title }}
+{% for p in a.parents %}
+      {{ p }}
+{% endfor %}
+{% for l in a.lines %}
+      {{ '  ' if a.parents else '' }}{{ l }}
+{% endfor %}
+{% else %}
+  none
+{% endfor %}
+Manual / peer-coordinated / firmware ({{ manual | length }}):
+{% for a in manual %}
+  [{{ a.remediation_path }}] {{ a.title }}{{ ' (enable with ' ~ a.toggle ~ ')' if a.toggle else '' }}
+{% endfor %}
+
+{% endfor %}

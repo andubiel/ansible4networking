@@ -1,0 +1,10 @@
+---
+# Workflow nodes pqc_validate_pre (before approval) and pqc_validate_post (after remediation):
+# check that the IPsec VPN between the routers is up and passing traffic. With
+# pqc_validate_stage=post (and cbom_remediate_pqc_vpn), also check it is on hybrid ML-KEM IKEv2.
+#   ansible-playbook -i inventory.yml -k pqc_validate.yml -e pqc_validate_stage=pre
+- name: PQC validate - VPN connectivity between the routers
+  hosts: "{{ cbom_target | default('pqc_routers') }}"
+  gather_facts: false
+  roles:
+    - pqc_validate

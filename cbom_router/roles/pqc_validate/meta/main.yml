@@ -1,0 +1,10 @@
+---
+galaxy_info:
+  author: ansible4networking
+  description: Check that the IPsec VPN between Cisco IOS-XE routers is up and passing traffic (and post-quantum after remediation)
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: GenericLinux
+      versions: [all]
+dependencies: []

@@ -1,0 +1,30 @@
+---
+# pre  = before approval: the existing (classical) VPN must be up and passing traffic
+# post = after remediation: the VPN must be up again, and on a hybrid ML-KEM proposal when the
+#        PQC VPN migration was enabled (cbom_remediate_pqc_vpn)
+pqc_validate_stage: pre
+
+# Fail if a tunnel's IKEv2 policies offer any proposal without ML-KEM (checked from the running config)
+pqc_validate_require_pqc: "{{ pqc_validate_stage == 'post' and (cbom_remediate_pqc_vpn | default(false) | bool) }}"
+
+# false (default): if pqc_validate_require_pqc is on but the VPN is still classical-only (for example
+# the router dropped 'pqc mlkem768' because the platform has no IKEv2 PQC support), explain why and
+# pass. true: fail the job. A VPN that is down always fails. Follows cbom_remediate_strict.
+pqc_validate_strict: "{{ cbom_remediate_strict | default(false) }}"
+
+# Also require an ML-KEM indicator in 'show crypto ikev2 sa detailed'. Off by default because the
+# wording of that output depends on the IOS-XE release; the match is always reported either way.
+pqc_validate_require_sa_pqc: false
+pqc_validate_sa_pqc_regex: "(?i)ml-?kem|pqc"
+
+# Ping the peer's tunnel address through the tunnel
+pqc_validate_ping_count: 5
+pqc_validate_min_success: 80
+
+# How long to wait for the IKEv2 SA / ping to succeed (re-keying after remediation takes a moment)
+pqc_validate_retries: 12
+pqc_validate_delay: 10
+
+# Peer tunnel addresses are worked out from /30 or /31 tunnel subnets. Override per interface here,
+# e.g. {Tunnel0: 172.16.0.2}
+pqc_validate_peers: {}

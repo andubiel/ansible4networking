@@ -1,0 +1,365 @@
+---
+- name: Use the approved plan from the CBOM-Report node
+  ansible.builtin.set_fact:
+    cbom_actions: "{{ cbom_remediation_plan[inventory_hostname] | default([]) }}"
+  when: cbom_remediation_plan is defined
+
+- name: No plan passed in (CLI run) - discover and build one now
+  when: cbom_remediation_plan is not defined
+  block:
+    - name: Discover current crypto configuration
+      ansible.builtin.include_role:
+        name: cbom_discover
+      vars:
+        cbom_discover_publish_stats: false
+        cbom_discover_fix_user_secrets: false
+
+    - name: Build the plan
+      ansible.builtin.set_fact:
+        cbom_actions: >-
+          {{ ({inventory_hostname: cbom_host} | cbom_build(cbom_policy, cbom_toggles)).hosts[inventory_hostname].plan
+             | selectattr('auto') | list }}
+
+- name: Keep only actions whose toggle is still enabled
+  ansible.builtin.set_fact:
+    cbom_actions: "{{ cbom_actions | selectattr('toggle', 'in', cbom_enabled_toggles) | list }}"
+  vars:
+    cbom_enabled_toggles: >-
+      {{ cbom_toggles.keys() | map('regex_replace', '^', 'cbom_remediate_')
+         | zip(cbom_toggles.values() | map('bool')) | selectattr('1') | map(attribute='0') | list }}
+
+- name: Show the actions that will be applied
+  ansible.builtin.debug:
+    msg: "{{ ['No approved automatic actions for ' ~ inventory_hostname] if not cbom_actions else
+             cbom_actions | map(attribute='title') | list }}"
+
+- name: Apply the approved actions (everything except the PQC VPN migration)
+  when: cbom_actions | rejectattr('type', 'equalto', 'pqc_vpn') | list | length > 0
+  block:
+    - name: Remove an old rollback file
+      cisco.ios.ios_command:
+        commands: "delete /force {{ cbom_rollback_file }}"
+      failed_when: false
+
+    - name: Save a rollback copy of the running config
+      cisco.ios.ios_command:
+        commands:
+          - command: "copy running-config {{ cbom_rollback_file }}"
+            prompt: "Destination filename"
+            answer: "\r"
+
+    - name: Check whether the new SSH RSA key already exists
+      cisco.ios.ios_command:
+        commands: "show crypto key mypubkey rsa {{ item.label }}"
+      loop: "{{ cbom_actions | selectattr('type', 'equalto', 'rsa_keygen') | list }}"
+      loop_control:
+        label: "{{ item.label }}"
+      register: cbom_key_check
+      failed_when: false
+      check_mode: false
+
+    - name: Generate the new SSH RSA key
+      cisco.ios.ios_config:
+        lines: "{{ item.item.lines[:1] }}"
+      loop: "{{ cbom_key_check.results }}"
+      loop_control:
+        label: "{{ item.item.label }}"
+      when: "'Key name' not in (item.stdout | default(['']) | first)"
+      # IOS-XE 26.x prints "%This command is deprecated. Use the command in exec mode instead" here,
+      # but still generates the key. 4096-bit generation can take several minutes on a busy c8000v.
+      vars:
+        ansible_command_timeout: "{{ cbom_keygen_timeout }}"
+
+    - name: Point SSH at the new key
+      cisco.ios.ios_config:
+        lines: "{{ item.lines[1:] }}"
+      loop: "{{ cbom_actions | selectattr('type', 'equalto', 'rsa_keygen') | list }}"
+      loop_control:
+        label: "{{ item.id }}"
+
+    - name: Apply approved configuration changes
+      cisco.ios.ios_config:
+        parents: "{{ item.parents | default(omit, true) }}"
+        lines: "{{ item.lines }}"
+      loop: "{{ cbom_actions | selectattr('type', 'equalto', 'config') | list }}"
+      loop_control:
+        label: "{{ item.id }}"
+
+    - name: Save the running config to startup
+      cisco.ios.ios_config:
+        save_when: modified
+
+  rescue:
+    # A timed-out command (e.g. RSA key generation) can leave the CLI session busy: start a new one
+    - name: Open a fresh connection before rolling back
+      ansible.builtin.meta: reset_connection
+
+    - name: Roll back to the saved running config
+      cisco.ios.ios_command:
+        commands: "configure replace {{ cbom_rollback_file }} force"
+      register: cbom_rollback
+      ignore_errors: true
+      when: not ansible_check_mode
+      vars:
+        ansible_command_timeout: 120
+
+    - name: Stop after rolling back
+      ansible.builtin.fail:
+        msg: >-
+          Remediation failed on {{ inventory_hostname }}:
+          {{ ansible_failed_result.msg | default('see task output') }}.
+          {{ 'Check mode: nothing was changed.' if ansible_check_mode else
+             'Rolled back from ' ~ cbom_rollback_file if cbom_rollback is succeeded else
+             'ROLLBACK DID NOT COMPLETE (' ~ (cbom_rollback.msg | default('skipped')) ~ '): check the router and run '
+             ~ '"configure replace ' ~ cbom_rollback_file ~ ' force" by hand.' }}
+
+# Both tunnel ends must change together: if any router in this run already failed (and was rolled
+# back), migrating the others would leave their tunnels down. This runs after every host's block
+# above, including any rescue, so failures are known here.
+- name: PQC VPN - routers that failed earlier in this run
+  ansible.builtin.set_fact:
+    cbom_pqc_failed_peers: "{{ ansible_play_hosts_all | difference(ansible_play_hosts) }}"
+
+- name: PQC VPN - explain why the migration is skipped
+  ansible.builtin.debug:
+    msg:
+      - "Skipping the PQC VPN migration on {{ inventory_hostname }}: {{ cbom_pqc_failed_peers | join(', ') }} failed earlier in this run."
+      - "Both tunnel ends must be migrated together, so the VPN is left as it is. Fix the failure and run the workflow again."
+  when:
+    - cbom_pqc_failed_peers | length > 0
+    - cbom_actions | selectattr('type', 'equalto', 'pqc_vpn') | list | length > 0
+
+- name: PQC VPN - drop the migration from the applied actions
+  ansible.builtin.set_fact:
+    cbom_actions: "{{ cbom_actions | rejectattr('type', 'equalto', 'pqc_vpn') | list }}"
+  when: cbom_pqc_failed_peers | length > 0
+
+- name: Migrate the VPN to hybrid post-quantum IKEv2
+  when: cbom_actions | selectattr('type', 'equalto', 'pqc_vpn') | list | length > 0
+  block:
+    - name: Remove an old rollback file
+      cisco.ios.ios_command:
+        commands: "delete /force {{ cbom_rollback_file }}"
+      failed_when: false
+
+    - name: Save a rollback copy of the running config
+      cisco.ios.ios_command:
+        commands:
+          - command: "copy running-config {{ cbom_rollback_file }}"
+            prompt: "Destination filename"
+            answer: "\r"
+
+    # Post-quantum VPN migration (action pqc-vpn). The keyring goes first because it is the only
+    # step that carries the pre-shared key: it is substituted here and the task output is hidden.
+    - name: PQC VPN - create the keyring (pre-shared key not logged)
+      cisco.ios.ios_config:
+        parents: "{{ item.1.parents }}"
+        lines: "{{ item.1.lines | map('replace', '__PQC_PSK__', cbom_pqc_vpn_psk) | list }}"
+      loop: "{{ cbom_actions | selectattr('type', 'equalto', 'pqc_vpn') | subelements('secret_steps') }}"
+      loop_control:
+        label: "{{ item.1.parents | join(' / ') }}"
+      no_log: true
+
+    - name: PQC VPN - proposal, profiles, policy, tunnel protection, legacy cleanup (in order)
+      cisco.ios.ios_config:
+        parents: "{{ item.1.parents | default(omit, true) }}"
+        lines: "{{ item.1.lines }}"
+      loop: "{{ cbom_actions | selectattr('type', 'equalto', 'pqc_vpn') | subelements('steps') }}"
+      loop_control:
+        label: "{{ item.1.parents | first | default(item.1.lines | first, true) }}"
+
+    # IOS-XE accepts 'pqc mlkem768' on platforms without IKEv2 PQC support, prints only
+    # "Warning!! IKEv2 PQC is not supported on this platform." and drops the line. ios_config doesn't
+    # treat that as an error, so read the proposal back.
+    - name: PQC VPN - read back the new proposal
+      cisco.ios.ios_command:
+        commands: "show crypto ikev2 proposal {{ item.proposal | default(cbom_policy.pqc_vpn.proposal | default('PQC-PROP')) }}"
+      loop: "{{ cbom_actions | selectattr('type', 'equalto', 'pqc_vpn') | list }}"
+      loop_control:
+        label: "{{ item.proposal | default('pqc-vpn') }}"
+      register: cbom_pqc_readback
+      when: not ansible_check_mode
+
+    - name: PQC VPN - start with no dropped proposals
+      ansible.builtin.set_fact:
+        cbom_pqc_dropped: []
+
+    - name: PQC VPN - find proposals the router dropped ML-KEM from
+      ansible.builtin.set_fact:
+        cbom_pqc_dropped: "{{ cbom_pqc_dropped + [item] }}"
+      loop: "{{ cbom_pqc_readback.results | default([]) | rejectattr('skipped', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.item.proposal | default('pqc-vpn') }}"
+      when: >-
+        item.stdout[0] is not search('PQC Key Exchange[ \t]*:[ \t]*\S')
+        or item.stdout[0] is search('PQC Key Exchange[ \t]*:[ \t]*none')
+
+    - name: PQC VPN - explain why the proposal has no ML-KEM
+      ansible.builtin.debug:
+        msg:
+          - "{{ inventory_hostname }} dropped 'pqc {{ item.item.pqc | default('mlkem768') }}' from IKEv2 proposal {{ item.item.proposal | default('PQC-PROP') }}."
+          - "show crypto ikev2 proposal: {{ item.stdout[0] | regex_search('PQC Key Exchange.*') | default('no PQC Key Exchange field', true) }}"
+          - "This IOS-XE platform/release has no IKEv2 PQC support (configuring it by hand prints 'IKEv2 PQC is not supported on this platform')."
+          - "The tunnels are moved to {{ item.item.proposal | default('PQC-PROP') }} with classical DH only. Use an image with IKEv2 ML-KEM support, or set cbom_remediate_pqc_vpn=false."
+      loop: "{{ cbom_pqc_dropped }}"
+      loop_control:
+        label: "{{ item.item.proposal | default('pqc-vpn') }}"
+
+    - name: PQC VPN - stop and roll back (cbom_remediate_strict)
+      ansible.builtin.fail:
+        msg: >-
+          {{ inventory_hostname }} dropped the ML-KEM key exchange from IKEv2 proposal(s)
+          {{ cbom_pqc_dropped | map(attribute='item') | map(attribute='proposal', default='PQC-PROP') | join(', ') }}:
+          no IKEv2 PQC support on this platform/release (see the task above).
+      when:
+        - cbom_pqc_dropped | length > 0
+        - cbom_remediate_strict | bool
+
+    - name: PQC VPN - re-key the tunnels with the new proposal
+      cisco.ios.ios_command:
+        commands: "{{ item.1 }}"
+      loop: "{{ cbom_actions | selectattr('type', 'equalto', 'pqc_vpn') | subelements('exec_after') }}"
+      loop_control:
+        label: "{{ item.1 }}"
+      when: not ansible_check_mode
+
+    - name: Save the running config to startup
+      cisco.ios.ios_config:
+        save_when: modified
+
+  rescue:
+    # A timed-out command (e.g. RSA key generation) can leave the CLI session busy: start a new one
+    - name: Open a fresh connection before rolling back
+      ansible.builtin.meta: reset_connection
+
+    - name: Roll back to the saved running config
+      cisco.ios.ios_command:
+        commands: "configure replace {{ cbom_rollback_file }} force"
+      register: cbom_rollback
+      ignore_errors: true
+      when: not ansible_check_mode
+      vars:
+        ansible_command_timeout: 120
+
+    - name: Stop after rolling back
+      ansible.builtin.fail:
+        msg: >-
+          PQC VPN migration failed on {{ inventory_hostname }}:
+          {{ ansible_failed_result.msg | default('see task output') }}.
+          {{ 'Check mode: nothing was changed.' if ansible_check_mode else
+             'Rolled back from ' ~ cbom_rollback_file if cbom_rollback is succeeded else
+             'ROLLBACK DID NOT COMPLETE (' ~ (cbom_rollback.msg | default('skipped')) ~ '): check the router and run '
+             ~ '"configure replace ' ~ cbom_rollback_file ~ ' force" by hand.' }}
+
+# Deleting a key can't be undone and 'configure replace' doesn't bring keys back, so this runs last,
+# outside the rollback blocks, and only for keys 'show ip ssh' confirms SSH isn't using.
+- name: Delete unused RSA keys
+  when:
+    - cbom_actions | selectattr('type', 'equalto', 'key_zeroize') | list | length > 0
+    - not ansible_check_mode
+  block:
+    - name: Unused RSA keys - check which key SSH uses now
+      cisco.ios.ios_command:
+        commands: show ip ssh
+      register: cbom_ssh_now
+
+    - name: Unused RSA keys - choose the keys to delete
+      ansible.builtin.set_fact:
+        cbom_ssh_key_now: >-
+          {{ cbom_ssh_now.stdout[0] | regex_findall('IOS Keys in SECSH format[^:]*:[ \t]*(\S+)') | first | default('') }}
+
+    - name: Unused RSA keys - keep every key SSH could be using
+      ansible.builtin.set_fact:
+        cbom_zeroize: >-
+          {{ [] if not cbom_ssh_key_now else
+             cbom_actions | selectattr('type', 'equalto', 'key_zeroize')
+             | rejectattr('label', 'equalto', cbom_ssh_key_now) | list }}
+
+    - name: Unused RSA keys - explain any key that is kept
+      ansible.builtin.debug:
+        msg: >-
+          Not deleting {{ cbom_actions | selectattr('type', 'equalto', 'key_zeroize') | map(attribute='label')
+          | difference(cbom_zeroize | map(attribute='label')) | join(', ') }} on {{ inventory_hostname }}:
+          {{ 'show ip ssh did not say which key SSH uses' if not cbom_ssh_key_now
+             else 'SSH uses ' ~ cbom_ssh_key_now }}.
+      when: cbom_actions | selectattr('type', 'equalto', 'key_zeroize') | list | length > cbom_zeroize | length
+
+    - name: Unused RSA keys - don't count kept keys as applied
+      ansible.builtin.set_fact:
+        cbom_actions: >-
+          {{ cbom_actions | rejectattr('type', 'equalto', 'key_zeroize') | list + cbom_zeroize }}
+
+    - name: Unused RSA keys - enter configuration mode
+      ansible.netcommon.cli_command:
+        command: configure terminal
+      when: cbom_zeroize | length > 0
+
+    - name: Delete unused RSA keys (can't be undone)
+      ansible.netcommon.cli_command:
+        command: "crypto key zeroize rsa {{ item.label }}"
+        prompt: "yes/no"
+        answer: "yes"
+      loop: "{{ cbom_zeroize }}"
+      loop_control:
+        label: "{{ item.label }}"
+
+  always:
+    - name: Unused RSA keys - leave configuration mode
+      ansible.netcommon.cli_command:
+        command: end
+      failed_when: false
+      when: cbom_zeroize | default([]) | length > 0
+
+    - name: Unused RSA keys - save the configuration
+      cisco.ios.ios_config:
+        save_when: modified
+      when: cbom_zeroize | default([]) | length > 0
+
+- name: Re-discover to verify the result
+  ansible.builtin.include_role:
+    name: cbom_discover
+  vars:
+    cbom_discover_publish_stats: false
+    cbom_discover_fix_user_secrets: false
+
+- name: Rebuild the plan from the new state
+  ansible.builtin.set_fact:
+    cbom_after: "{{ ({inventory_hostname: cbom_host} | cbom_build(cbom_policy, cbom_toggles)).hosts[inventory_hostname] }}"
+    cbom_before: "{{ (cbom_summary.hosts | default([]) | selectattr('host', 'equalto', inventory_hostname) | list | first) | default({}) }}"
+
+- name: Show before / after
+  ansible.builtin.debug:
+    msg:
+      - "Before: {{ cbom_before.findings | default('n/a (no report artifact)') }}"
+      - "After:  {{ cbom_after.summary.findings }}"
+      - "Still open (manual / firmware / disabled): {{ cbom_after.plan | rejectattr('auto') | map(attribute='title') | list }}"
+
+- name: Find applied actions that are still flagged
+  ansible.builtin.set_fact:
+    cbom_unresolved: "{{ cbom_after.plan | selectattr('id', 'in', cbom_actions | map(attribute='id') | list) | list }}"
+  when:
+    - cbom_actions | length > 0
+    - not ansible_check_mode
+
+- name: Explain applied actions that are still flagged
+  ansible.builtin.debug:
+    msg: >-
+      {{ ['All ' ~ (cbom_actions | length) ~ ' applied actions verified on ' ~ inventory_hostname]
+         if not cbom_unresolved else
+         ['Applied but still flagged on ' ~ inventory_hostname ~ ' (job continues; set cbom_remediate_strict=true to fail):']
+         + cbom_unresolved | map(attribute='id') | zip(cbom_unresolved | map(attribute='why'))
+           | map('join', ': ') | list
+         + (['pqc-vpn: the router dropped the pqc line (no IKEv2 PQC support on this platform/release), so the tunnel still negotiates classical DH only.']
+            if cbom_pqc_dropped | default([]) | length > 0 else []) }}
+  when:
+    - cbom_actions | length > 0
+    - not ansible_check_mode
+
+- name: Fail on applied actions that are still flagged (cbom_remediate_strict)
+  ansible.builtin.fail:
+    msg: "Applied but still flagged on {{ inventory_hostname }}: {{ cbom_unresolved | map(attribute='id') | list }}"
+  when:
+    - cbom_actions | length > 0
+    - not ansible_check_mode
+    - cbom_remediate_strict | bool
+    - cbom_unresolved | length > 0

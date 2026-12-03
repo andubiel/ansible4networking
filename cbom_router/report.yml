@@ -1,0 +1,8 @@
+---
+# Workflow node 2: build CycloneDX 1.6 CBOMs, tag quantum risk, render the remediation plan
+# and publish everything to Gitea. Runs on the controller / execution environment only.
+- name: CBOM report - CycloneDX 1.6 CBOM and quantum-risk findings
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - cbom_report

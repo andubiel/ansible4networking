@@ -1,0 +1,9 @@
+---
+# CLI convenience: discover + report in one run. The only change: discovery re-creates plaintext
+# (type 0) local users with an scrypt secret, same password (cbom_discover_fix_user_secrets).
+# Remediate separately with remediate.yml once you have reviewed the plan.
+- name: CBOM discover
+  ansible.builtin.import_playbook: discover.yml
+
+- name: CBOM report
+  ansible.builtin.import_playbook: report.yml

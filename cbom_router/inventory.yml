@@ -1,0 +1,19 @@
+---
+# Example inventory. In AAP the routers come from "Workshop Inventory" (group: pqc_routers, a child of cisco) and the
+# login comes from the job template's Machine credential. The hosts are the c8kv routers from the pqc/ containerlab
+# topology; replace ansible_host with the containerlab server's address.
+cisco:
+  children:
+    pqc_routers:
+      hosts:
+        pqc_rtr1:
+          ansible_port: 2240
+        pqc_rtr2:
+          ansible_port: 2241
+  vars:
+    ansible_host: containerlab.example.com
+    ansible_network_os: cisco.ios.ios
+    ansible_connection: ansible.netcommon.network_cli
+    ansible_user: admin
+    # No password here. For local runs, pass -k to be prompted, or keep
+    # ansible_password in Ansible Vault.

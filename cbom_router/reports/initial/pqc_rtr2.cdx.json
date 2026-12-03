@@ -1,0 +1,1653 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "crypto/protocol/ssh",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "cryptoRefArray": [
+            "crypto/algorithm/ecdh-p384",
+            "crypto/algorithm/sha-384",
+            "crypto/algorithm/ecdh-p521",
+            "crypto/algorithm/sha-512",
+            "crypto/algorithm/dh-modp-4096",
+            "crypto/algorithm/rsa-4096",
+            "crypto/algorithm/sha-256",
+            "crypto/algorithm/aes-256-gcm",
+            "crypto/algorithm/aes-256-ctr",
+            "crypto/algorithm/hmac-sha512",
+            "crypto/algorithm/ecdsa-p256",
+            "crypto/algorithm/ecdsa-p384",
+            "crypto/algorithm/ecdsa-p521",
+            "crypto/algorithm/ed25519",
+            "crypto/algorithm/rsa",
+            "crypto/algorithm/rsa-2048",
+            "crypto/algorithm/unknown-sk-ecdsa-sha2-nistp256-openssh-com"
+          ],
+          "type": "ssh",
+          "version": "2.0"
+        }
+      },
+      "name": "SSHv2.0",
+      "properties": [
+        {
+          "name": "cbom-router:source",
+          "value": "show ip ssh"
+        },
+        {
+          "name": "cbom-router:hostkey-keypair",
+          "value": "CBOM-SSH-RSA4096"
+        },
+        {
+          "name": "cbom-router:hostkey-rsa-bits",
+          "value": "4096"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/protocol/ikev2-proposal-pqc-prop",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "ikev2TransformTypes": {
+            "encr": [
+              "crypto/algorithm/aes-256-cbc"
+            ],
+            "integ": [
+              "crypto/algorithm/hmac-sha512"
+            ],
+            "ke": [
+              "crypto/algorithm/ecdh-p384"
+            ],
+            "prf": []
+          },
+          "type": "ike",
+          "version": "2"
+        }
+      },
+      "name": "IKEv2 proposal PQC-PROP",
+      "properties": [
+        {
+          "name": "cbom-router:source",
+          "value": "show running-config"
+        },
+        {
+          "name": "cbom-router:ios-default",
+          "value": "false"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/protocol/ikev2-profile-pqc-prof",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "cryptoRefArray": [
+            "crypto/algorithm/psk"
+          ],
+          "type": "ike",
+          "version": "2"
+        }
+      },
+      "name": "IKEv2 profile PQC-PROF",
+      "properties": [
+        {
+          "name": "cbom-router:source",
+          "value": "show running-config"
+        },
+        {
+          "name": "cbom-router:ppk",
+          "value": "false"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/protocol/ipsec-pqc-ts",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "cryptoRefArray": [
+            "crypto/algorithm/aes-256-gcm"
+          ],
+          "type": "ipsec"
+        }
+      },
+      "name": "IPsec transform-set PQC-TS",
+      "properties": [
+        {
+          "name": "cbom-router:source",
+          "value": "show running-config"
+        },
+        {
+          "name": "cbom-router:mode",
+          "value": "tunnel"
+        },
+        {
+          "name": "cbom-router:ios-default",
+          "value": "false"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/secret/username-admin-password",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "algorithmRef": "crypto/algorithm/plaintext",
+          "id": "username admin password",
+          "state": "active",
+          "type": "password"
+        }
+      },
+      "name": "username admin password",
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/key/rsa/r2-example-com",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "algorithmRef": "crypto/algorithm/rsa-2048",
+          "creationDate": "2026-12-02T21:28:49Z",
+          "id": "R2.example.com",
+          "size": 2048,
+          "state": "active",
+          "type": "public-key"
+        }
+      },
+      "name": "RSA key R2.example.com",
+      "properties": [
+        {
+          "name": "cbom-router:usage",
+          "value": "General Purpose Key"
+        },
+        {
+          "name": "cbom-router:note",
+          "value": "private key held on the device"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/key/rsa/tp-self-signed-1188710259",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "algorithmRef": "crypto/algorithm/rsa-3072",
+          "creationDate": "2026-12-02T21:32:08Z",
+          "id": "TP-self-signed-1188710259",
+          "size": 3072,
+          "state": "active",
+          "type": "public-key"
+        }
+      },
+      "name": "RSA key TP-self-signed-1188710259",
+      "properties": [
+        {
+          "name": "cbom-router:usage",
+          "value": "General Purpose Key"
+        },
+        {
+          "name": "cbom-router:note",
+          "value": "private key held on the device"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/key/rsa/cbom-ssh-rsa4096",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "algorithmRef": "crypto/algorithm/rsa-4096",
+          "creationDate": "2026-12-02T21:51:04Z",
+          "id": "CBOM-SSH-RSA4096",
+          "size": 4096,
+          "state": "active",
+          "type": "public-key"
+        }
+      },
+      "name": "RSA key CBOM-SSH-RSA4096",
+      "properties": [
+        {
+          "name": "cbom-router:usage",
+          "value": "General Purpose Key"
+        },
+        {
+          "name": "cbom-router:note",
+          "value": "private key held on the device"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/certificate/router-self-signed-certificate-tp-self-signed-1188710259-01/public-key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "algorithmRef": "crypto/algorithm/rsa-3072",
+          "id": "Router Self-Signed Certificate TP-self-signed-1188710259",
+          "size": 3072,
+          "type": "public-key"
+        }
+      },
+      "name": "Router Self-Signed Certificate TP-self-signed-1188710259 public key",
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/certificate/router-self-signed-certificate-tp-self-signed-1188710259-01",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "certificateFormat": "X.509",
+          "issuerName": "cn=IOS-Self-Signed-Certificate-1188710259",
+          "notValidAfter": "2036-12-01T21:32:09Z",
+          "notValidBefore": "2026-12-02T21:32:09Z",
+          "signatureAlgorithmRef": "crypto/algorithm/sha512withrsa",
+          "subjectName": "cn=IOS-Self-Signed-Certificate-1188710259",
+          "subjectPublicKeyRef": "crypto/certificate/router-self-signed-certificate-tp-self-signed-1188710259-01/public-key"
+        }
+      },
+      "name": "Router Self-Signed Certificate TP-self-signed-1188710259",
+      "properties": [
+        {
+          "name": "cbom-router:status",
+          "value": "Available"
+        },
+        {
+          "name": "cbom-router:serial",
+          "value": "01"
+        },
+        {
+          "name": "cbom-router:trustpoint",
+          "value": "TP-self-signed-1188710259"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/certificate/ca-certificate-sla-trustpoint-trustpool-01/public-key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "algorithmRef": "crypto/algorithm/rsa-2048",
+          "id": "CA Certificate SLA-TrustPoint Trustpool",
+          "size": 2048,
+          "type": "public-key"
+        }
+      },
+      "name": "CA Certificate SLA-TrustPoint Trustpool public key",
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/certificate/ca-certificate-sla-trustpoint-trustpool-01",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "certificateFormat": "X.509",
+          "issuerName": "cn=Cisco Licensing Root CA, o=Cisco",
+          "notValidAfter": "2038-05-30T19:48:47Z",
+          "notValidBefore": "2013-05-30T19:48:47Z",
+          "signatureAlgorithmRef": "crypto/algorithm/sha256withrsa",
+          "subjectName": "cn=Cisco Licensing Root CA, o=Cisco",
+          "subjectPublicKeyRef": "crypto/certificate/ca-certificate-sla-trustpoint-trustpool-01/public-key"
+        }
+      },
+      "name": "CA Certificate SLA-TrustPoint Trustpool",
+      "properties": [
+        {
+          "name": "cbom-router:status",
+          "value": "Available"
+        },
+        {
+          "name": "cbom-router:serial",
+          "value": "01"
+        },
+        {
+          "name": "cbom-router:trustpoint",
+          "value": "SLA-TrustPoint"
+        },
+        {
+          "name": "cbom-router:trustpoint",
+          "value": "Trustpool"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/ecdh-p384",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 192,
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "curve": "secp384r1",
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "384",
+          "primitive": "key-agree"
+        },
+        "assetType": "algorithm",
+        "oid": "1.3.132.1.12"
+      },
+      "name": "ECDH-P384",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "transitional (CNSA 1.0)"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH kex [key-exchange]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "IKEv2 proposal PQC-PROP [ke (group 20)]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/sha-384",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 192,
+          "cryptoFunctions": [
+            "digest"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 4,
+          "primitive": "hash"
+        },
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.2.2"
+      },
+      "name": "SHA-384",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "low"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "false"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "none"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "approved"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH kex [kex-hash]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH publickey [signature-hash]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/ecdh-p521",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 256,
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "curve": "secp521r1",
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "521",
+          "primitive": "key-agree"
+        },
+        "assetType": "algorithm",
+        "oid": "1.3.132.1.12"
+      },
+      "name": "ECDH-P521",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH kex [key-exchange]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/sha-512",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 256,
+          "cryptoFunctions": [
+            "digest"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 5,
+          "primitive": "hash"
+        },
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.2.3"
+      },
+      "name": "SHA-512",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "low"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "false"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "none"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "approved"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH kex [kex-hash]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH hostkey [signature-hash]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH publickey [signature-hash]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/dh-modp-4096",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 140,
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "4096",
+          "primitive": "key-agree"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.10046.2.1"
+      },
+      "name": "DH-MODP-4096",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "transitional (CNSA 1.0)"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH kex [key-exchange]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/rsa-4096",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 140,
+          "cryptoFunctions": [
+            "keygen",
+            "sign",
+            "verify"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "4096",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1"
+      },
+      "name": "RSA-4096",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "transitional (CNSA 1.0)"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH hostkey [signature]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "RSA key CBOM-SSH-RSA4096 [key pair]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/sha-256",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 128,
+          "cryptoFunctions": [
+            "digest"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 2,
+          "primitive": "hash"
+        },
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.2.1"
+      },
+      "name": "SHA-256",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "medium"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "false"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "grover"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "SHA-384 or SHA-512"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH hostkey [signature-hash]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH publickey [signature-hash]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/aes-256-gcm",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 256,
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt",
+            "tag"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "mode": "gcm",
+          "nistQuantumSecurityLevel": 5,
+          "parameterSetIdentifier": "256",
+          "primitive": "ae"
+        },
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.1.46"
+      },
+      "name": "AES-256-GCM",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "low"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "false"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "none"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "approved"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH encryption [cipher]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "IPsec transform-set PQC-TS [esp-encr]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/aes-256-ctr",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 256,
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "mode": "ctr",
+          "nistQuantumSecurityLevel": 5,
+          "parameterSetIdentifier": "256",
+          "primitive": "block-cipher"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "AES-256-CTR",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "low"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "false"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "none"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "approved"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH encryption [cipher]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/hmac-sha512",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 256,
+          "cryptoFunctions": [
+            "tag"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 5,
+          "primitive": "mac"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.2.11"
+      },
+      "name": "HMAC-SHA512",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "low"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "false"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "none"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "approved"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH mac [mac]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "IKEv2 proposal PQC-PROP [integ]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/ecdsa-p256",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 128,
+          "cryptoFunctions": [
+            "keygen",
+            "sign",
+            "verify"
+          ],
+          "curve": "secp256r1",
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "256",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.10045.2.1"
+      },
+      "name": "ECDSA-P256",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH publickey [signature]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/ecdsa-p384",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 192,
+          "cryptoFunctions": [
+            "keygen",
+            "sign",
+            "verify"
+          ],
+          "curve": "secp384r1",
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "384",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.10045.2.1"
+      },
+      "name": "ECDSA-P384",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "transitional (CNSA 1.0)"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH publickey [signature]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/ecdsa-p521",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 256,
+          "cryptoFunctions": [
+            "keygen",
+            "sign",
+            "verify"
+          ],
+          "curve": "secp521r1",
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "521",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.10045.2.1"
+      },
+      "name": "ECDSA-P521",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH publickey [signature]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/ed25519",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 128,
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "curve": "Ed25519",
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "primitive": "signature"
+        },
+        "assetType": "algorithm",
+        "oid": "1.3.101.112"
+      },
+      "name": "Ed25519",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH publickey [signature]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/rsa",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "cryptoFunctions": [
+            "keygen",
+            "sign",
+            "verify"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "primitive": "signature"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1"
+      },
+      "name": "RSA (key size unknown)",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH publickey [signature]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/rsa-2048",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 112,
+          "cryptoFunctions": [
+            "keygen",
+            "sign",
+            "verify"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "2048",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1"
+      },
+      "name": "RSA-2048",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH publickey [signature]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "RSA key R2.example.com [key pair]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "CA Certificate SLA-TrustPoint Trustpool [subject public key]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/unknown-sk-ecdsa-sha2-nistp256-openssh-com",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "primitive": "unknown"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "Unknown (sk-ecdsa-sha2-nistp256@openssh.com)",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "medium"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "false"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "unknown"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "Verify manually"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "SSH publickey [publickey]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/aes-256-cbc",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 256,
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "mode": "cbc",
+          "nistQuantumSecurityLevel": 5,
+          "parameterSetIdentifier": "256",
+          "primitive": "block-cipher"
+        },
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.1.42"
+      },
+      "name": "AES-256-CBC",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "low"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "false"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "none"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "approved"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "IKEv2 proposal PQC-PROP [encr]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/psk",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "primitive": "other"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "Pre-shared key authentication",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "low"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "false"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "none"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "IKEv2 profile PQC-PROF [auth]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/plaintext",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "primitive": "other"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "Plaintext / no cryptography",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "critical"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "false"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "classical-weak"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "Use an encrypted, authenticated protocol"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "username admin password [type 0]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/rsa-3072",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "classicalSecurityLevel": 128,
+          "cryptoFunctions": [
+            "keygen",
+            "sign",
+            "verify"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "3072",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1"
+      },
+      "name": "RSA-3072",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "transitional (CNSA 1.0)"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "RSA key TP-self-signed-1188710259 [key pair]"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "Router Self-Signed Certificate TP-self-signed-1188710259 [subject public key]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/sha512withrsa",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "primitive": "signature"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.13"
+      },
+      "name": "SHA512 with RSA",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "Router Self-Signed Certificate TP-self-signed-1188710259 [certificate signature]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/sha256withrsa",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "certificationLevel": [
+            "unknown"
+          ],
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "executionEnvironment": "unknown",
+          "implementationPlatform": "x86_64",
+          "nistQuantumSecurityLevel": 0,
+          "primitive": "signature"
+        },
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11"
+      },
+      "name": "SHA256 with RSA",
+      "properties": [
+        {
+          "name": "cbom-router:risk",
+          "value": "high"
+        },
+        {
+          "name": "cbom-router:quantum-vulnerable",
+          "value": "true"
+        },
+        {
+          "name": "cbom-router:quantum-threat",
+          "value": "shor"
+        },
+        {
+          "name": "cbom-router:cnsa2",
+          "value": "not-approved"
+        },
+        {
+          "name": "cbom-router:recommended-replacement",
+          "value": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing"
+        },
+        {
+          "name": "cbom-router:used-in",
+          "value": "CA Certificate SLA-TrustPoint Trustpool [certificate signature]"
+        }
+      ],
+      "type": "cryptographic-asset"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [
+        "crypto/algorithm/ecdh-p384",
+        "crypto/algorithm/sha-384",
+        "crypto/algorithm/ecdh-p521",
+        "crypto/algorithm/sha-512",
+        "crypto/algorithm/dh-modp-4096",
+        "crypto/algorithm/rsa-4096",
+        "crypto/algorithm/sha-256",
+        "crypto/algorithm/aes-256-gcm",
+        "crypto/algorithm/aes-256-ctr",
+        "crypto/algorithm/hmac-sha512",
+        "crypto/algorithm/ecdsa-p256",
+        "crypto/algorithm/ecdsa-p384",
+        "crypto/algorithm/ecdsa-p521",
+        "crypto/algorithm/ed25519",
+        "crypto/algorithm/rsa",
+        "crypto/algorithm/rsa-2048",
+        "crypto/algorithm/unknown-sk-ecdsa-sha2-nistp256-openssh-com"
+      ],
+      "ref": "crypto/protocol/ssh"
+    },
+    {
+      "dependsOn": [
+        "crypto/protocol/ssh",
+        "crypto/protocol/ikev2-proposal-pqc-prop",
+        "crypto/protocol/ikev2-profile-pqc-prof",
+        "crypto/protocol/ipsec-pqc-ts",
+        "crypto/secret/username-admin-password",
+        "crypto/key/rsa/r2-example-com",
+        "crypto/key/rsa/tp-self-signed-1188710259",
+        "crypto/key/rsa/cbom-ssh-rsa4096",
+        "crypto/certificate/router-self-signed-certificate-tp-self-signed-1188710259-01",
+        "crypto/certificate/ca-certificate-sla-trustpoint-trustpool-01"
+      ],
+      "ref": "device/pqc-rtr2"
+    },
+    {
+      "dependsOn": [
+        "crypto/algorithm/aes-256-cbc",
+        "crypto/algorithm/hmac-sha512",
+        "crypto/algorithm/ecdh-p384"
+      ],
+      "ref": "crypto/protocol/ikev2-proposal-pqc-prop"
+    },
+    {
+      "dependsOn": [
+        "crypto/algorithm/psk"
+      ],
+      "ref": "crypto/protocol/ikev2-profile-pqc-prof"
+    },
+    {
+      "dependsOn": [
+        "crypto/algorithm/aes-256-gcm"
+      ],
+      "ref": "crypto/protocol/ipsec-pqc-ts"
+    },
+    {
+      "dependsOn": [
+        "crypto/algorithm/plaintext"
+      ],
+      "ref": "crypto/secret/username-admin-password"
+    },
+    {
+      "dependsOn": [
+        "crypto/algorithm/rsa-2048"
+      ],
+      "ref": "crypto/key/rsa/r2-example-com"
+    },
+    {
+      "dependsOn": [
+        "crypto/algorithm/rsa-3072"
+      ],
+      "ref": "crypto/key/rsa/tp-self-signed-1188710259"
+    },
+    {
+      "dependsOn": [
+        "crypto/algorithm/rsa-4096"
+      ],
+      "ref": "crypto/key/rsa/cbom-ssh-rsa4096"
+    },
+    {
+      "dependsOn": [
+        "crypto/algorithm/rsa-3072"
+      ],
+      "ref": "crypto/certificate/router-self-signed-certificate-tp-self-signed-1188710259-01/public-key"
+    },
+    {
+      "dependsOn": [
+        "crypto/certificate/router-self-signed-certificate-tp-self-signed-1188710259-01/public-key",
+        "crypto/algorithm/sha512withrsa"
+      ],
+      "ref": "crypto/certificate/router-self-signed-certificate-tp-self-signed-1188710259-01"
+    },
+    {
+      "dependsOn": [
+        "crypto/algorithm/rsa-2048"
+      ],
+      "ref": "crypto/certificate/ca-certificate-sla-trustpoint-trustpool-01/public-key"
+    },
+    {
+      "dependsOn": [
+        "crypto/certificate/ca-certificate-sla-trustpoint-trustpool-01/public-key",
+        "crypto/algorithm/sha256withrsa"
+      ],
+      "ref": "crypto/certificate/ca-certificate-sla-trustpoint-trustpool-01"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "device/pqc-rtr2",
+      "description": "Cisco C8000V router",
+      "name": "R2",
+      "properties": [
+        {
+          "name": "cbom-router:inventory-hostname",
+          "value": "pqc_rtr2"
+        },
+        {
+          "name": "cbom-router:os",
+          "value": "IOS-XE"
+        },
+        {
+          "name": "cbom-router:model",
+          "value": "C8000V"
+        },
+        {
+          "name": "cbom-router:serial",
+          "value": "9JYUPKU1NSM"
+        }
+      ],
+      "supplier": {
+        "name": "Cisco Systems"
+      },
+      "type": "device",
+      "version": "26.02.01"
+    },
+    "properties": [
+      {
+        "name": "cbom-router:collected-at",
+        "value": "2026-12-02T22:35:48Z"
+      },
+      {
+        "name": "cbom-router:commands",
+        "value": "show crypto ikev2 proposal"
+      },
+      {
+        "name": "cbom-router:commands",
+        "value": "show crypto key mypubkey rsa"
+      },
+      {
+        "name": "cbom-router:commands",
+        "value": "show crypto pki certificates verbose"
+      },
+      {
+        "name": "cbom-router:commands",
+        "value": "show ip http server secure status"
+      },
+      {
+        "name": "cbom-router:commands",
+        "value": "show ip ssh"
+      },
+      {
+        "name": "cbom-router:commands",
+        "value": "show running-config"
+      },
+      {
+        "name": "cbom-router:commands",
+        "value": "show version"
+      }
+    ],
+    "timestamp": "2026-12-02T22:35:56Z",
+    "tools": {
+      "components": [
+        {
+          "name": "ansible4networking cbom_router",
+          "type": "application",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  },
+  "serialNumber": "urn:uuid:135056c2-0786-4e6b-b01a-c2021a11278c",
+  "specVersion": "1.6",
+  "version": 1
+}

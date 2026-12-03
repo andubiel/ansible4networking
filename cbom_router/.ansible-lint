@@ -1,0 +1,4 @@
+---
+# Roles intentionally share one cbom_* data model (no per-role prefixes)
+skip_list:
+  - var-naming[no-role-prefix]

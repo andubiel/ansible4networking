@@ -1,0 +1,120 @@
+---
+- name: Find routers discovered earlier in this run
+  ansible.builtin.set_fact:
+    cbom_live_hosts: "{{ groups['all'] | map('extract', hostvars) | selectattr('cbom_host', 'defined') | map(attribute='inventory_hostname') | list }}"
+
+- name: Select the discovery data (this run > workflow artifact > discovery.json)
+  ansible.builtin.set_fact:
+    cbom_report_input: >-
+      {{ dict(cbom_live_hosts | zip(cbom_live_hosts | map('extract', hostvars, 'cbom_host')))
+         if (cbom_live_hosts | length > 0 and (cbom_report_from_hostvars | bool or cbom_discovery is not defined))
+         else cbom_discovery if cbom_discovery is defined
+         else (lookup('ansible.builtin.file', cbom_output_dir ~ '/discovery.json', errors='ignore') | default('{}', true) | from_json) }}
+
+- name: Make sure there is something to report on
+  ansible.builtin.assert:
+    that: cbom_report_input | length > 0
+    fail_msg: >-
+      No discovery data. Run discover.yml first (or site.yml), or run this as part of the
+      CBOM workflow so the cbom_discovery artifact is passed in.
+    quiet: true
+
+- name: Build CycloneDX 1.6 CBOMs, quantum-risk findings and the remediation plan
+  ansible.builtin.set_fact:
+    cbom_result: "{{ cbom_report_input | cbom_build(cbom_policy, cbom_toggles) }}"
+    cbom_stage_dir: "{{ cbom_output_dir }}/{{ cbom_report_stage }}"
+
+- name: Write the report files
+  check_mode: false
+  block:
+    - name: Ensure the report directory exists
+      ansible.builtin.file:
+        path: "{{ cbom_stage_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write one CycloneDX CBOM per router (<host>.cdx.json)
+      ansible.builtin.copy:
+        content: "{{ item.value.bom | to_nice_json(indent=2) }}"
+        dest: "{{ cbom_stage_dir }}/{{ item.key }}.cdx.json"
+        mode: "0644"
+      loop: "{{ cbom_result.hosts | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Write findings and remediation plan per router (<host>.plan.json)
+      ansible.builtin.copy:
+        content: "{{ {'summary': item.value.summary, 'findings': item.value.findings, 'plan': item.value.plan} | to_nice_json(indent=2) }}"
+        dest: "{{ cbom_stage_dir }}/{{ item.key }}.plan.json"
+        mode: "0644"
+      loop: "{{ cbom_result.hosts | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Write the fleet summary (summary.md)
+      ansible.builtin.template:
+        src: summary.md.j2
+        dest: "{{ cbom_stage_dir }}/summary.md"
+        mode: "0644"
+
+- name: Show the report (what the approver reviews)
+  ansible.builtin.debug:
+    msg: "{{ lookup('ansible.builtin.template', 'console.j2') | split('\n') }}"
+
+- name: Publish reports to Gitea
+  when:
+    - cbom_publish_gitea | bool
+    - username is defined
+    - password is defined
+  block:
+    - name: Clone the reports repository
+      ansible.scm.git_retrieve:
+        origin:
+          url: "{{ cbom_gitea_repo_url }}"
+        parent_directory: "{{ cbom_gitea_parent_dir }}"
+        branch:
+          name: "{{ cbom_gitea_branch }}"
+          duplicate_detection: false
+        timeout: 240
+      register: cbom_repo
+      no_log: true
+
+    - name: Ensure the report directory exists in the repository
+      ansible.builtin.file:
+        path: "{{ cbom_repo.path }}/{{ cbom_gitea_dir }}/{{ cbom_report_stage }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy the reports into the repository
+      ansible.builtin.copy:
+        src: "{{ cbom_stage_dir }}/"
+        dest: "{{ cbom_repo.path }}/{{ cbom_gitea_dir }}/{{ cbom_report_stage }}/"
+        mode: "0644"
+
+    - name: Commit and push the reports
+      ansible.scm.git_publish:
+        path: "{{ cbom_repo.path }}"
+        include:
+          - "{{ cbom_gitea_dir }}"
+        commit:
+          message: "CBOM {{ cbom_report_stage }} report {{ cbom_result.generated_at }}"
+        user:
+          name: "{{ cbom_gitea_user_name }}"
+          email: "{{ cbom_gitea_user_email }}"
+        timeout: 240
+      no_log: true
+
+- name: Hand the plan to the approval and remediate nodes
+  ansible.builtin.set_stats:
+    data:
+      cbom_remediation_plan: >-
+        {{ dict(cbom_result.hosts.keys() | zip(cbom_result.hosts.values() | map(attribute='plan')
+           | map('selectattr', 'auto') | map('list'))) }}
+      cbom_summary: "{{ cbom_result.fleet }}"
+  when: cbom_report_stage == 'initial'
+
+- name: Record the post-remediation result
+  ansible.builtin.set_stats:
+    data:
+      cbom_post_remediation_summary: "{{ cbom_result.fleet }}"
+  when: cbom_report_stage != 'initial'

@@ -1,0 +1,214 @@
+---
+# Controller-as-code for the router PQC CBOM workflow. Loaded by the repo-level setup_demo.yml:
+#   ansible-navigator run setup_demo.yml -e demo=cbom_router ...
+# Creates "PQC Router Credential" (router login). Uses existing objects: "Student Project", "Workshop Inventory" (routers in group "pqc_routers", a child of "cisco"),
+# "Gitea Credential" (report publishing)
+# and the "ee-validated-25" execution environment (cisco.ios, ansible.scm).
+# Change those names here if your controller uses different ones.
+controller_components:
+  - credentials
+  - labels
+  - job_templates
+  - workflow_job_templates
+
+# Router login for the pqc/ containerlab routers. Workshop Credential can't be used: it also has an
+# SSH key, the routers reject the key, and the SSH library doesn't fall back to the password.
+# LAB-ONLY password: pqc/configs re-creates admin/admin with an scrypt (type 9) secret.
+controller_credentials:
+  - name: "PQC Router Credential"
+    description: "pqc containerlab c8kv routers (lab-only)"
+    organization: "Red Hat network organization"
+    credential_type: Machine
+    inputs:
+      username: admin
+      password: admin
+    update_secrets: false
+
+controller_labels:
+  - name: pqc
+    organization: "Red Hat network organization"
+
+controller_templates:
+  - name: "CBOM-Discover"
+    description: "Collect cryptographic configuration (SSH, HTTPS, IKE/IPsec, SNMPv3, NTP, keys, certificates)"
+    organization: "Red Hat network organization"
+    inventory: "Workshop Inventory"
+    project: "Student Project"
+    playbook: "cbom_router/discover.yml"
+    credentials:
+      - "PQC Router Credential"
+    execution_environment: "ee-validated-25"
+    extra_vars:
+      cbom_target: pqc_routers
+    labels:
+      - pqc
+    ask_limit_on_launch: true
+    state: "present"
+
+  - name: "CBOM-Report"
+    description: "Build CycloneDX 1.6 CBOMs, tag quantum risk, render the remediation plan, publish to Gitea"
+    organization: "Red Hat network organization"
+    inventory: "Workshop Inventory"
+    project: "Student Project"
+    playbook: "cbom_router/report.yml"
+    credentials:
+      - "Gitea Credential"
+    execution_environment: "ee-validated-25"
+    labels:
+      - pqc
+    state: "present"
+
+  - name: "CBOM-Remediate"
+    description: "Apply approved automatic actions, verify by re-discovery, publish post-remediation CBOM"
+    organization: "Red Hat network organization"
+    inventory: "Workshop Inventory"
+    project: "Student Project"
+    playbook: "cbom_router/remediate.yml"
+    credentials:
+      - "PQC Router Credential"
+      - "Gitea Credential"
+    execution_environment: "ee-validated-25"
+    labels:
+      - pqc
+    ask_limit_on_launch: true
+    ask_job_type_on_launch: true
+    diff_mode: true
+    state: "present"
+
+  # Used twice in the workflow; each node sets pqc_validate_stage (pre / post) in its extra_data
+  - name: "PQC-Validate"
+    description: "Check the IPsec VPN between the routers is up and passing traffic (post: and on hybrid ML-KEM IKEv2)"
+    organization: "Red Hat network organization"
+    inventory: "Workshop Inventory"
+    project: "Student Project"
+    playbook: "cbom_router/pqc_validate.yml"
+    credentials:
+      - "PQC Router Credential"
+    execution_environment: "ee-validated-25"
+    extra_vars:
+      cbom_target: pqc_routers
+    labels:
+      - pqc
+    ask_variables_on_launch: true
+    ask_limit_on_launch: true
+    state: "present"
+
+# CBOM-Discover -> CBOM-Report -> pqc_validate_pre -> CBOM-Approval -> CBOM-Remediate -> pqc_validate_post
+# Discover passes cbom_discovery and Report passes cbom_remediation_plan / cbom_summary to later
+# nodes as workflow artifacts (set_stats). pqc_validate_pre stops the workflow before approval if
+# the VPN isn't working; pqc_validate_post checks it came back up on hybrid ML-KEM IKEv2.
+controller_workflows:
+  - name: CBOM-PQC-Workflow
+    description: "Router CBOM (CycloneDX 1.6) with quantum-risk tagging and approved remediation"
+    inventory: "Workshop Inventory"
+    organization: "Red Hat network organization"
+    labels:
+      - pqc
+    state: present
+    survey_enabled: true
+    survey:
+      name: ""
+      description: ""
+      spec:
+        - question_name: Inventory group or host pattern to audit
+          question_description: "Routers to include (Cisco IOS-XE, e.g. c8000v)"
+          type: text
+          variable: cbom_target
+          required: true
+          default: pqc_routers
+        - question_name: Also change IKEv2 proposals after approval?
+          question_description: >-
+            Peer-coordinated change. Only enable when the far end already accepts
+            AES-256 / SHA-384+ / group 20-21.
+          type: multiplechoice
+          variable: cbom_remediate_ike
+          required: true
+          default: "false"
+          choices:
+            - "false"
+            - "true"
+        - question_name: Also change IPsec transform-sets after approval?
+          question_description: "Peer-coordinated change to esp-gcm 256."
+          type: multiplechoice
+          variable: cbom_remediate_ipsec
+          required: true
+          default: "false"
+          choices:
+            - "false"
+            - "true"
+        - question_name: Migrate the IPsec VPN to hybrid post-quantum IKEv2 (ML-KEM-768) after approval?
+          question_description: >-
+            Both tunnel ends are changed in the same run (proposal PQC-PROP: AES-256, SHA-512,
+            group 20 + ML-KEM-768; ESP AES-256-GCM with PFS). The tunnel drops briefly while re-keying.
+          type: multiplechoice
+          variable: cbom_remediate_pqc_vpn
+          required: true
+          default: "true"
+          choices:
+            - "true"
+            - "false"
+        - question_name: Delete RSA keys that SSH and the trustpoints no longer use?
+          question_description: >-
+            Can't be undone. Runs last, only after show ip ssh confirms SSH uses another key.
+          type: multiplechoice
+          variable: cbom_remediate_unused_keys
+          required: true
+          default: "true"
+          choices:
+            - "true"
+            - "false"
+    workflow_nodes:
+      - identifier: pqc_validate_post
+        workflow: "CBOM-PQC-Workflow"
+        unified_job_template: PQC-Validate
+        organization: "Red Hat network organization"
+        extra_data:
+          pqc_validate_stage: post
+        state: present
+
+      - identifier: CBOM-Remediate
+        workflow: "CBOM-PQC-Workflow"
+        unified_job_template: CBOM-Remediate
+        organization: "Red Hat network organization"
+        success_nodes:
+          - pqc_validate_post
+        state: present
+
+      - identifier: CBOM-Approval
+        workflow_job_template: "CBOM-PQC-Workflow"
+        organization: "Red Hat network organization"
+        approval_node:
+          name: "CBOM-Approval"
+          description: >-
+            Review the CBOM-Report job output (or cbom_router/reports/initial/summary.md in Gitea).
+            Approving applies only the actions listed under 'Automatic after approval'.
+          timeout: 0
+        success_nodes:
+          - CBOM-Remediate
+        state: present
+
+      - identifier: pqc_validate_pre
+        workflow: "CBOM-PQC-Workflow"
+        unified_job_template: PQC-Validate
+        organization: "Red Hat network organization"
+        extra_data:
+          pqc_validate_stage: pre
+        success_nodes:
+          - CBOM-Approval
+        state: present
+
+      - identifier: CBOM-Report
+        workflow: "CBOM-PQC-Workflow"
+        unified_job_template: CBOM-Report
+        organization: "Red Hat network organization"
+        success_nodes:
+          - pqc_validate_pre
+        state: present
+
+      - identifier: CBOM-Discover
+        workflow: "CBOM-PQC-Workflow"
+        unified_job_template: CBOM-Discover
+        organization: "Red Hat network organization"
+        success_nodes:
+          - CBOM-Report
+        state: present

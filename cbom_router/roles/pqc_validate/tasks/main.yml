@@ -1,0 +1,211 @@
+---
+- name: Read the running config
+  cisco.ios.ios_command:
+    commands: show running-config
+  register: pqc_run
+  check_mode: false
+
+- name: Find the IPsec-protected tunnels and their peers
+  ansible.builtin.set_fact:
+    pqc_tunnels: "{{ ({'show running-config': pqc_run.stdout[0]} | cbom_parse_ios(inventory_hostname)).vpn.tunnels }}"
+
+- name: Make sure there is a VPN to test
+  ansible.builtin.assert:
+    that: pqc_tunnels | length > 0
+    fail_msg: "{{ inventory_hostname }} has no interface with 'tunnel protection ipsec profile'"
+    quiet: true
+
+- name: Apply peer overrides (pqc_validate_peers)
+  ansible.builtin.set_fact:
+    pqc_tunnels: >-
+      {{ pqc_tunnels | rejectattr('interface', 'equalto', item.interface) | list
+         + [item | combine({'peer_address': pqc_validate_peers[item.interface]})] }}
+  loop: "{{ pqc_tunnels | selectattr('interface', 'in', pqc_validate_peers.keys() | list) | list }}"
+  loop_control:
+    label: "{{ item.interface }}"
+
+- name: Make sure every tunnel has a peer address to ping
+  ansible.builtin.assert:
+    that: pqc_tunnels | selectattr('peer_address', 'none') | list | length == 0
+    fail_msg: >-
+      No peer tunnel address for {{ pqc_tunnels | selectattr('peer_address', 'none') | map(attribute='interface') | join(', ') }}
+      (tunnel subnet isn't /30 or /31). Set pqc_validate_peers, e.g. {Tunnel0: 172.16.0.2}.
+    quiet: true
+
+- name: Send traffic into each tunnel to bring it up
+  cisco.ios.ios_command:
+    commands: "ping {{ item.peer_address }} source {{ item.interface }} repeat 2 timeout 1"
+  loop: "{{ pqc_tunnels }}"
+  loop_control:
+    label: "{{ item.interface }} -> {{ item.peer_address }}"
+  failed_when: false
+  changed_when: false
+
+- name: Wait for the IKEv2 SA to each peer to be READY
+  cisco.ios.ios_command:
+    commands: show crypto ikev2 sa
+  register: pqc_ike
+  until: pqc_ike.stdout[0] is search((item.destination | regex_escape) ~ '/\d+\s+\S+\s+READY')
+  retries: "{{ pqc_validate_retries }}"
+  delay: "{{ pqc_validate_delay }}"
+  loop: "{{ pqc_tunnels }}"
+  loop_control:
+    label: "{{ item.interface }} -> {{ item.destination }}"
+  failed_when: false
+  changed_when: false
+
+- name: Ping the peer's tunnel address through each tunnel
+  cisco.ios.ios_command:
+    commands: "ping {{ item.peer_address }} source {{ item.interface }} repeat {{ pqc_validate_ping_count }}"
+  register: pqc_ping
+  until: >-
+    (pqc_ping.stdout[0] | default('') | regex_findall('Success rate is (\d+) percent') | first | default('0') | int)
+    >= pqc_validate_min_success | int
+  retries: "{{ pqc_validate_retries }}"
+  delay: "{{ pqc_validate_delay }}"
+  loop: "{{ pqc_tunnels }}"
+  loop_control:
+    label: "{{ item.interface }} -> {{ item.peer_address }}"
+  failed_when: false
+  changed_when: false
+
+- name: Read the IPsec SA counters for each tunnel
+  cisco.ios.ios_command:
+    commands: "show crypto ipsec sa interface {{ item.interface }}"
+  register: pqc_ipsec
+  loop: "{{ pqc_tunnels }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  failed_when: false
+  changed_when: false
+
+- name: Read the negotiated IKEv2 algorithms
+  cisco.ios.ios_command:
+    commands: show crypto ikev2 sa detailed
+  register: pqc_ike_detail
+  failed_when: false
+  changed_when: false
+
+- name: Evaluate each tunnel
+  ansible.builtin.set_fact:
+    pqc_validate_result: "{{ pqc_validate_result | default([]) + [pqc_row] }}"
+  loop: "{{ pqc_tunnels }}"
+  loop_control:
+    index_var: pqc_i
+    label: "{{ item.interface }}"
+  vars:
+    pqc_ike_out: "{{ pqc_ike.results[pqc_i].stdout[0] | default('') }}"
+    pqc_ping_out: "{{ pqc_ping.results[pqc_i].stdout[0] | default('') }}"
+    pqc_ipsec_out: "{{ pqc_ipsec.results[pqc_i].stdout[0] | default('') }}"
+    pqc_detail_out: "{{ pqc_ike_detail.stdout[0] | default('') }}"
+    pqc_row:
+      interface: "{{ item.interface }}"
+      destination: "{{ item.destination }}"
+      peer_tunnel_address: "{{ item.peer_address }}"
+      ipsec_profile: "{{ item.ipsec_profile }}"
+      ike_proposals: "{{ item.proposals }}"
+      config_pqc: "{{ item.pqc }}"
+      ike_sa_ready: "{{ pqc_ike_out is search((item.destination | regex_escape) ~ '/\\d+\\s+\\S+\\s+READY') }}"
+      ike_algorithms: "{{ pqc_detail_out | regex_findall('Encr:.*') | first | default('n/a') | trim }}"
+      sa_pqc_seen: "{{ pqc_detail_out is search(pqc_validate_sa_pqc_regex) }}"
+      ping_success: "{{ pqc_ping_out | regex_findall('Success rate is (\\d+) percent') | first | default('0') | int }}"
+      pkts_encaps: "{{ pqc_ipsec_out | regex_findall('#pkts encaps: (\\d+)') | map('int') | sum }}"
+      pkts_decaps: "{{ pqc_ipsec_out | regex_findall('#pkts decaps: (\\d+)') | map('int') | sum }}"
+
+- name: Show the VPN test result
+  ansible.builtin.debug:
+    msg: >-
+      [{{ pqc_validate_stage }}] {{ inventory_hostname }} {{ item.interface }} -> {{ item.destination }}
+      (tunnel peer {{ item.peer_tunnel_address }}):
+      IKEv2 SA {{ 'READY' if item.ike_sa_ready | bool else 'NOT READY' }},
+      ping {{ item.ping_success }}%, ESP encaps/decaps {{ item.pkts_encaps }}/{{ item.pkts_decaps }},
+      proposals {{ item.ike_proposals | join(',') or 'IOS default' }}
+      ({{ 'hybrid ML-KEM' if item.config_pqc | bool else 'classical only' }}),
+      negotiated: {{ item.ike_algorithms }}{{ ' [ML-KEM seen in SA]' if item.sa_pqc_seen | bool else '' }}
+  loop: "{{ pqc_validate_result }}"
+  loop_control:
+    label: "{{ item.interface }}"
+
+- name: Hand the result to the next workflow node
+  ansible.builtin.set_stats:
+    data: "{{ {'pqc_validation_' ~ pqc_validate_stage: dict(ansible_play_hosts | zip(ansible_play_hosts | map('extract', hostvars, 'pqc_validate_result')))} }}"
+  run_once: true
+
+- name: Check the VPN is functioning
+  ansible.builtin.assert:
+    that:
+      - item.ike_sa_ready | bool
+      - item.ping_success | int >= pqc_validate_min_success | int
+      - item.pkts_encaps | int > 0
+      - item.pkts_decaps | int > 0
+    fail_msg: >-
+      VPN {{ inventory_hostname }} {{ item.interface }} -> {{ item.destination }} is not working
+      (IKEv2 SA ready={{ item.ike_sa_ready }}, ping={{ item.ping_success }}%,
+      encaps/decaps={{ item.pkts_encaps }}/{{ item.pkts_decaps }})
+    success_msg: "VPN {{ inventory_hostname }} {{ item.interface }} is up and passing traffic"
+  loop: "{{ pqc_validate_result }}"
+  loop_control:
+    label: "{{ item.interface }}"
+
+- name: Read the IKEv2 proposals' PQC key exchange
+  cisco.ios.ios_command:
+    commands: show crypto ikev2 proposal
+  register: pqc_proposals
+  failed_when: false
+  changed_when: false
+  when: pqc_validate_require_pqc | bool
+
+- name: Start with no classical-only tunnels
+  ansible.builtin.set_fact:
+    pqc_not_pqc: []
+    pqc_kex_lines: >-
+      {{ (pqc_proposals.stdout | default([''], true) | first | default(''))
+         | regex_findall('IKEv2 proposal\s*:\s*\S+|PQC Key Exchange\s*:[^\r\n]*') }}
+
+- name: Find tunnels that are not post-quantum
+  ansible.builtin.set_fact:
+    pqc_not_pqc: "{{ pqc_not_pqc + [item] }}"
+  loop: "{{ pqc_validate_result }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  when:
+    - pqc_validate_require_pqc | bool
+    - not (item.config_pqc | bool) or (pqc_validate_require_sa_pqc | bool and not (item.sa_pqc_seen | bool))
+
+- name: Explain why the VPN is not post-quantum
+  ansible.builtin.debug:
+    msg:
+      - >-
+        {{ inventory_hostname }} {{ item.interface }} still negotiates classical-only IKEv2
+        (proposals: {{ item.ike_proposals | join(', ') or 'IOS default' }}, hybrid ML-KEM in config: {{ item.config_pqc }},
+        ML-KEM in SA: {{ item.sa_pqc_seen }}). The VPN is up; the job continues
+        (set pqc_validate_strict=true or cbom_remediate_strict=true to fail).
+      - "show crypto ikev2 proposal: {{ pqc_kex_lines | join(' | ') or 'no output' }}"
+      - >-
+        {{ 'PQC Key Exchange is none: this IOS-XE platform/release has no IKEv2 PQC support and drops
+        the pqc line (configuring it by hand prints "IKEv2 PQC is not supported on this platform").
+        Use an image with IKEv2 ML-KEM support, or set cbom_remediate_pqc_vpn=false.'
+        if pqc_kex_lines | select('search', '(?i)PQC Key Exchange\s*:\s*none') | list | length > 0
+        else 'Check that cbom_remediate ran the pqc-vpn action on both routers.' }}
+  loop: "{{ pqc_not_pqc }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  when: pqc_validate_require_pqc | bool
+
+- name: Fail when the VPN is not post-quantum (pqc_validate_strict)
+  ansible.builtin.fail:
+    msg: >-
+      {{ inventory_hostname }}: {{ pqc_not_pqc | map(attribute='interface') | join(', ') }} still allow
+      classical-only IKEv2 or no ML-KEM was seen in the SA (see the task above).
+  when:
+    - pqc_validate_require_pqc | bool
+    - pqc_validate_strict | bool
+    - pqc_not_pqc | length > 0
+
+- name: Confirm the VPN is post-quantum
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} {{ item.interface }} uses hybrid ML-KEM IKEv2"
+  loop: "{{ pqc_validate_result | rejectattr('interface', 'in', pqc_not_pqc | map(attribute='interface') | list) | list }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  when: pqc_validate_require_pqc | bool

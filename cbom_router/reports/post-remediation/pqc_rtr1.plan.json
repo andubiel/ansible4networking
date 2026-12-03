@@ -1,0 +1,451 @@
+{
+  "findings": [
+    {
+      "algorithm": "Plaintext / no cryptography",
+      "asset": "username admin password",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": false,
+      "remediation_path": "manual",
+      "replacement": "Use an encrypted, authenticated protocol",
+      "risk": "critical",
+      "role": "type 0",
+      "threat": "classical-weak"
+    },
+    {
+      "algorithm": "RSA-2048",
+      "asset": "CA Certificate SLA-TrustPoint Trustpool",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "subject public key",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "SHA256 with RSA",
+      "asset": "CA Certificate SLA-TrustPoint Trustpool",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing",
+      "risk": "high",
+      "role": "certificate signature",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "ECDH-P384",
+      "asset": "IKEv2 proposal PQC-PROP",
+      "cnsa2": "transitional (CNSA 1.0)",
+      "quantum_vulnerable": true,
+      "remediation_path": "peer-coordinated",
+      "replacement": "ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "ke (group 20)",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "RSA-4096",
+      "asset": "RSA key CBOM-SSH-RSA4096",
+      "cnsa2": "transitional (CNSA 1.0)",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "key pair",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "RSA-2048",
+      "asset": "RSA key R1.example.com",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "key pair",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "RSA-3072",
+      "asset": "RSA key TP-self-signed-1188710259",
+      "cnsa2": "transitional (CNSA 1.0)",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "key pair",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "RSA-3072",
+      "asset": "Router Self-Signed Certificate TP-self-signed-1188710259",
+      "cnsa2": "transitional (CNSA 1.0)",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "subject public key",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "SHA512 with RSA",
+      "asset": "Router Self-Signed Certificate TP-self-signed-1188710259",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing",
+      "risk": "high",
+      "role": "certificate signature",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "RSA-4096",
+      "asset": "SSH hostkey",
+      "cnsa2": "transitional (CNSA 1.0)",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "signature",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "ECDH-P384",
+      "asset": "SSH kex",
+      "cnsa2": "transitional (CNSA 1.0)",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "key-exchange",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "ECDH-P521",
+      "asset": "SSH kex",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "key-exchange",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "DH-MODP-4096",
+      "asset": "SSH kex",
+      "cnsa2": "transitional (CNSA 1.0)",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "key-exchange",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "ECDSA-P256",
+      "asset": "SSH publickey",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing",
+      "risk": "high",
+      "role": "signature",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "ECDSA-P384",
+      "asset": "SSH publickey",
+      "cnsa2": "transitional (CNSA 1.0)",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing",
+      "risk": "high",
+      "role": "signature",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "ECDSA-P521",
+      "asset": "SSH publickey",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing",
+      "risk": "high",
+      "role": "signature",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "Ed25519",
+      "asset": "SSH publickey",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing",
+      "risk": "high",
+      "role": "signature",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "RSA (key size unknown)",
+      "asset": "SSH publickey",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "signature",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "RSA-2048",
+      "asset": "SSH publickey",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": true,
+      "remediation_path": "config",
+      "replacement": "ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition",
+      "risk": "high",
+      "role": "signature",
+      "threat": "shor"
+    },
+    {
+      "algorithm": "SHA-256",
+      "asset": "SSH hostkey",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": false,
+      "remediation_path": "config",
+      "replacement": "SHA-384 or SHA-512",
+      "risk": "medium",
+      "role": "signature-hash",
+      "threat": "grover"
+    },
+    {
+      "algorithm": "SHA-256",
+      "asset": "SSH publickey",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": false,
+      "remediation_path": "config",
+      "replacement": "SHA-384 or SHA-512",
+      "risk": "medium",
+      "role": "signature-hash",
+      "threat": "grover"
+    },
+    {
+      "algorithm": "Unknown (sk-ecdsa-sha2-nistp256@openssh.com)",
+      "asset": "SSH publickey",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": false,
+      "remediation_path": "config",
+      "replacement": "Verify manually",
+      "risk": "medium",
+      "role": "publickey",
+      "threat": "unknown"
+    }
+  ],
+  "plan": [
+    {
+      "auto": true,
+      "exec_after": [
+        "clear crypto session"
+      ],
+      "id": "pqc-vpn",
+      "lines": [
+        "crypto ikev2 keyring PQC-KEYS",
+        " peer R2",
+        "  address 10.0.0.2",
+        "  pre-shared-key local __PQC_PSK__",
+        "  pre-shared-key remote __PQC_PSK__",
+        "crypto ikev2 fragmentation mtu 1200",
+        "crypto ikev2 proposal PQC-PROP",
+        " encryption aes-cbc-256",
+        " integrity sha512",
+        " group 20",
+        " pqc mlkem768",
+        "crypto ikev2 profile PQC-PROF",
+        " match identity remote address 10.0.0.2 255.255.255.255",
+        " authentication remote pre-share",
+        " authentication local pre-share",
+        " keyring local PQC-KEYS",
+        "crypto ipsec transform-set PQC-TS esp-gcm 256",
+        " mode tunnel",
+        "crypto ipsec profile PQC-IPSEC-PROF",
+        " set transform-set PQC-TS",
+        " set ikev2-profile PQC-PROF",
+        " set pfs",
+        "crypto ikev2 policy PQC-POL",
+        " match fvrf any",
+        " proposal PQC-PROP",
+        "! then re-key the tunnels: clear crypto session"
+      ],
+      "parents": [],
+      "pqc": "mlkem768",
+      "proposal": "PQC-PROP",
+      "remediation_path": "peer-coordinated",
+      "replaces": {
+        "default": false,
+        "ikev2_profiles": [
+          "PQC-PROF"
+        ],
+        "proposals": [],
+        "transform_sets": [
+          "PQC-TS"
+        ]
+      },
+      "secret_steps": [
+        {
+          "lines": [
+            "address 10.0.0.2",
+            "pre-shared-key local __PQC_PSK__",
+            "pre-shared-key remote __PQC_PSK__"
+          ],
+          "parents": [
+            "crypto ikev2 keyring PQC-KEYS",
+            "peer R2"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "lines": [
+            "crypto ikev2 fragmentation mtu 1200"
+          ],
+          "parents": []
+        },
+        {
+          "lines": [
+            "encryption aes-cbc-256",
+            "integrity sha512",
+            "group 20",
+            "pqc mlkem768"
+          ],
+          "parents": [
+            "crypto ikev2 proposal PQC-PROP"
+          ]
+        },
+        {
+          "lines": [
+            "match identity remote address 10.0.0.2 255.255.255.255",
+            "authentication remote pre-share",
+            "authentication local pre-share",
+            "keyring local PQC-KEYS"
+          ],
+          "parents": [
+            "crypto ikev2 profile PQC-PROF"
+          ]
+        },
+        {
+          "lines": [
+            "mode tunnel"
+          ],
+          "parents": [
+            "crypto ipsec transform-set PQC-TS esp-gcm 256"
+          ]
+        },
+        {
+          "lines": [
+            "set transform-set PQC-TS",
+            "set ikev2-profile PQC-PROF",
+            "set pfs"
+          ],
+          "parents": [
+            "crypto ipsec profile PQC-IPSEC-PROF"
+          ]
+        },
+        {
+          "lines": [
+            "match fvrf any",
+            "proposal PQC-PROP"
+          ],
+          "parents": [
+            "crypto ikev2 policy PQC-POL"
+          ]
+        }
+      ],
+      "title": "Migrate the IPsec VPN (Tunnel0) to hybrid post-quantum IKEv2: ML-KEM-768 + DH group 20, ESP esp-gcm 256",
+      "toggle": "cbom_remediate_pqc_vpn",
+      "tunnels": [
+        {
+          "destination": "10.0.0.2",
+          "interface": "Tunnel0",
+          "peer_address": "172.16.0.2"
+        }
+      ],
+      "type": "pqc_vpn",
+      "why": "IKEv2 on Tunnel0 negotiates only classical (EC)DH (offered proposals: PQC-PROP), so recorded traffic can be decrypted later by a quantum computer (harvest-now-decrypt-later). Both tunnel ends must be migrated together: the tunnel is down until the peer has the same proposal. The pre-shared key comes from cbom_pqc_vpn_psk at apply time and is not stored in the plan."
+    },
+    {
+      "auto": false,
+      "id": "secret-username-admin-password",
+      "lines": [],
+      "parents": [],
+      "remediation_path": "manual",
+      "suggested": [
+        "username admin algorithm-type scrypt secret <PASSWORD>"
+      ],
+      "title": "Re-hash username admin password with scrypt (type 9)",
+      "toggle": null,
+      "type": "manual",
+      "why": "Stored as type 0 (Plaintext / no cryptography)."
+    },
+    {
+      "auto": false,
+      "id": "cert-sla-trustpoint-01",
+      "lines": [],
+      "parents": [],
+      "remediation_path": "manual",
+      "suggested": [
+        "crypto pki trustpoint SLA-TrustPoint",
+        " rsakeypair SLA-TrustPoint 4096",
+        " hash sha384",
+        "crypto pki enroll SLA-TrustPoint"
+      ],
+      "title": "Re-enroll CA Certificate SLA-TrustPoint Trustpool with RSA-3072+ or P-384 and SHA-384",
+      "toggle": null,
+      "type": "manual",
+      "why": "Key rsaEncryption 2048 bits, signature SHA256 with RSA Encryption."
+    },
+    {
+      "auto": false,
+      "id": "pqc-platform",
+      "lines": [],
+      "parents": [],
+      "remediation_path": "firmware/hardware",
+      "title": "Plan PQC firmware/hardware path for quantum-vulnerable asymmetric crypto",
+      "toggle": null,
+      "type": "manual",
+      "why": "In use: DH-MODP-4096, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA. No IOS-XE 26.02.01 configuration removes RSA/ECDSA/ECDH/DH today. Track Cisco PQC support (ML-KEM key exchange, ML-DSA/LMS-signed images) for the C8000V and schedule upgrades or refreshes against CNSA 2.0 (networking equipment: prefer by 2026, exclusive by 2030) and NIST IR 8547 (deprecate 2030, disallow 2035)."
+    }
+  ],
+  "summary": {
+    "algorithms": 23,
+    "cnsa2_ready": false,
+    "components": 35,
+    "findings": {
+      "critical": 1,
+      "high": 18,
+      "medium": 3
+    },
+    "host": "pqc_rtr1",
+    "hostname": "R1",
+    "model": "C8000V",
+    "pqc_mitigations": [],
+    "priority": "P1 - classically weak crypto, fix now",
+    "quantum_vulnerable_algorithms": [
+      "DH-MODP-4096",
+      "ECDH-P384",
+      "ECDH-P521",
+      "ECDSA-P256",
+      "ECDSA-P384",
+      "ECDSA-P521",
+      "Ed25519",
+      "RSA (key size unknown)",
+      "RSA-2048",
+      "RSA-3072",
+      "RSA-4096",
+      "SHA256 with RSA",
+      "SHA512 with RSA"
+    ],
+    "version": "26.02.01"
+  }
+}

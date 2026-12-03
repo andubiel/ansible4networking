@@ -1,0 +1,8 @@
+---
+# Workflow node 1: collect crypto-relevant show output from each router and turn it into a
+# structured inventory (passed to the report node with set_stats).
+- name: CBOM discover - collect cryptographic configuration
+  hosts: "{{ cbom_target | default('pqc_routers') }}"
+  gather_facts: false
+  roles:
+    - cbom_discover

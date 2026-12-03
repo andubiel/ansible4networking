@@ -1,0 +1,13 @@
+---
+# Offline test inventory: show output is read from tests/fixtures/<host>/ instead of a router.
+#   ansible-playbook -i tests/inventory.yml site.yml -e cbom_raw_dir=tests/fixtures -e cbom_publish_gitea=false
+cisco:
+  children:
+    pqc_routers:
+      hosts:
+        rtr1:
+        # The pqc/ containerlab routers (classical VPN from their startup configs)
+        pqc_rtr1:
+        pqc_rtr2:
+  vars:
+    ansible_connection: local

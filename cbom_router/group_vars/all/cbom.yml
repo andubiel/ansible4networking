@@ -1,0 +1,87 @@
+---
+# Shared by discover / report / remediate. Lives next to the playbooks so AAP job templates
+# pick it up for both the router plays and the localhost report play.
+
+# Local working directory on the controller / execution environment
+cbom_output_dir: /tmp/cbom_reports
+
+# Target policy used to judge findings and to render remediation config.
+# CNSA 1.0 strength for asymmetric crypto (what IOS-XE can do today) plus CNSA 2.0
+# symmetric/hash choices (AES-256, SHA-384/512). Check every keyword against your release
+# (e.g. 'ip ssh server algorithm kex ?', 'ip http secure-ciphersuite ?') before enabling.
+cbom_policy:
+  rsa_min_bits: 3072
+  ssh:
+    encryption: [aes256-gcm, aes256-ctr]
+    mac: [hmac-sha2-512]
+    # P-384 only (CNSA 1.0). ansible-pylibssh and paramiko in current EEs support it.
+    kex: [ecdh-sha2-nistp384]
+    hostkey: [rsa-sha2-512, rsa-sha2-256]
+    # Key types users may log in with (AAP logs in with a password, so this doesn't affect it).
+    # Check 'ip ssh server algorithm publickey ?' on your release.
+    publickey: [ecdsa-sha2-nistp384, rsa-sha2-512]
+    rsa_key_label: CBOM-SSH-RSA4096
+    rsa_key_modulus: 4096
+  https:
+    tls_versions: [TLSv1.2]
+    ciphersuites: [ecdhe-rsa-aes-gcm-sha2]
+  ike:
+    encryption_cbc: aes-cbc-256
+    encryption_gcm: aes-gcm-256
+    integrity: [sha384, sha512]
+    prf: [sha384, sha512]
+    groups: [20, 21]
+  ipsec_transform: esp-gcm 256
+  # Post-quantum VPN migration (action "pqc-vpn"): every IPsec tunnel moves to hybrid IKEv2
+  # (ML-KEM additional key exchange, RFC 9370, on top of the DH group) and AES-256-GCM ESP.
+  # Takes effect only on Cisco 8000 Series Secure Routers with IOS XE 26.1+. Catalyst 8000 Edge / C8000V
+  # (including the cat8kv_pqc image) accept 'pqc' but drop it: see README "Which platforms support IKEv2 ML-KEM".
+  pqc_vpn:
+    proposal: PQC-PROP
+    policy: PQC-POL
+    keyring: PQC-KEYS
+    ikev2_profile: PQC-PROF
+    transform_set: PQC-TS
+    ipsec_profile: PQC-IPSEC-PROF
+    encryption: [aes-cbc-256]
+    integrity: [sha512]
+    group: [20]
+    pqc: mlkem768
+    # true = 'pqc mlkem768 optional' (peers without PQC fall back to classical DH; flagged in the CBOM)
+    pqc_optional: false
+    esp: esp-gcm 256
+    pfs: true
+    pfs_group: ""
+    # ML-KEM makes IKE messages ~1.5 KB larger: fragment IKE at this MTU
+    fragmentation_mtu: 1200
+    # Remove the classical IKEv2 policies/proposals and the replaced profiles/transform-sets/keyrings,
+    # so IKE can't fall back to them (policies are kept when crypto maps exist)
+    remove_legacy: true
+
+# Which remediation actions run automatically after approval. Everything else in the plan
+# is reported as a manual / firmware / hardware action. IKE and IPsec changes must be made
+# on both tunnel ends, so they are off by default (the workflow survey can turn them on).
+cbom_remediate_ssh_algorithms: true
+cbom_remediate_ssh_rsa_key: true
+cbom_remediate_http: true
+cbom_remediate_ike: false
+cbom_remediate_ipsec: false
+# Both ends of each tunnel are in the workflow inventory, so the PQC VPN migration is on by default.
+# The tunnel is down from the first router's change until the second router has the same proposal.
+cbom_remediate_pqc_vpn: true
+# Delete RSA keys that neither SSH nor any trustpoint uses (e.g. the old <hostname>.<domain> key).
+# Can't be undone; runs last and only after 'show ip ssh' confirms SSH uses another key.
+cbom_remediate_unused_keys: true
+
+# Pre-shared key for the new PQC keyring. LAB-ONLY default: in AAP, override it from a credential
+# or vault. The plan, reports and workflow artifacts only contain the token __PQC_PSK__.
+cbom_pqc_vpn_psk: "LabPqcSecret123!"
+
+cbom_toggles:
+  ssh_algorithms: "{{ cbom_remediate_ssh_algorithms }}"
+  ssh_rsa_key: "{{ cbom_remediate_ssh_rsa_key }}"
+  http: "{{ cbom_remediate_http }}"
+  ike: "{{ cbom_remediate_ike }}"
+  ipsec: "{{ cbom_remediate_ipsec }}"
+  pqc_vpn: "{{ cbom_remediate_pqc_vpn }}"
+  unused_keys: "{{ cbom_remediate_unused_keys }}"

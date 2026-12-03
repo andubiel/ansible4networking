@@ -1,0 +1,56 @@
+Building configuration...
+
+Current configuration : 2048 bytes
+!
+version 17.15
+hostname R1
+!
+! Lab-only credentials
+username admin privilege 15 secret admin@123
+!
+! 1. Classical-only IKEv2 Proposal (No ML-KEM, 128-bit AES, DH Group 14)
+crypto ikev2 proposal LEGACY-PROP
+ encryption aes-cbc-128
+ integrity sha256
+ group 14
+!
+! 2. IKEv2 Policy
+crypto ikev2 policy LEGACY-POL
+ match fvrf any
+ proposal LEGACY-PROP
+!
+! 3. Keyring & Profile
+crypto ikev2 keyring LEGACY-KEYS
+ peer R2
+  address 10.0.0.2
+  pre-shared-key local LabLegacySecret123!
+  pre-shared-key remote LabLegacySecret123!
+!
+crypto ikev2 profile LEGACY-PROF
+ match identity remote address 10.0.0.2 255.255.255.255
+ authentication remote pre-share
+ authentication local pre-share
+ keyring local LEGACY-KEYS
+!
+! 4. IPsec Transform Set & Profile (128-bit AES, no PFS)
+crypto ipsec transform-set LEGACY-TS esp-aes 128 esp-sha256-hmac
+ mode tunnel
+!
+crypto ipsec profile LEGACY-IPSEC-PROF
+ set transform-set LEGACY-TS
+ set ikev2-profile LEGACY-PROF
+!
+! 5. Underlay & Tunnel Interfaces
+! GigabitEthernet1 is the containerlab management interface; the R1<->R2 link is GigabitEthernet2
+interface GigabitEthernet2
+ ip address 10.0.0.1 255.255.255.252
+ no shutdown
+!
+interface Tunnel0
+ ip address 172.16.0.1 255.255.255.252
+ tunnel source GigabitEthernet2
+ tunnel mode ipsec ipv4
+ tunnel destination 10.0.0.2
+ tunnel protection ipsec profile LEGACY-IPSEC-PROF
+!
+end

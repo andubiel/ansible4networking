@@ -1,0 +1,92 @@
+---
+- name: Re-create plaintext (type 0) local users with an scrypt secret (same password)
+  ansible.builtin.include_tasks: fix_user_secrets.yml
+  when:
+    - cbom_discover_fix_user_secrets | bool
+    - cbom_raw_dir | length == 0
+    - not ansible_check_mode
+
+- name: Collect crypto-relevant show output from the router
+  cisco.ios.ios_command:
+    commands: "{{ item }}"
+  loop: "{{ cbom_discover_commands }}"
+  register: cbom_cmd_results
+  failed_when: false
+  check_mode: false
+  when: cbom_raw_dir | length == 0
+
+- name: Map live output by command (failed or unsupported commands become empty)
+  ansible.builtin.set_fact:
+    cbom_raw: >-
+      {{ dict(cbom_cmd_results.results | map(attribute='item')
+         | zip(cbom_cmd_results.results | map(attribute='stdout', default=['']) | map('first'))) }}
+  when: cbom_raw_dir | length == 0
+
+# Single commands may be unsupported (they come back empty), but without a running config there
+# is nothing to report on: usually the router refused the login. Fail here with the router's error
+# instead of producing an empty CBOM.
+- name: Make sure the router returned its running config
+  ansible.builtin.assert:
+    that: cbom_raw['show running-config'] | default('', true) | trim | length > 0
+    fail_msg: >-
+      No running config from {{ inventory_hostname }}:
+      {{ cbom_cmd_results.results | selectattr('item', 'equalto', 'show running-config')
+         | map(attribute='msg', default='empty output') | first | default('no result') }}
+    quiet: true
+  when: cbom_raw_dir | length == 0
+
+- name: Read previously collected output (STIG / audit data) instead of connecting
+  ansible.builtin.set_fact:
+    cbom_raw: >-
+      {{ cbom_raw | default({}) | combine({item: lookup('ansible.builtin.file',
+         cbom_raw_dir ~ '/' ~ inventory_hostname ~ '/' ~ (item | replace(' ', '_')) ~ '.txt',
+         errors='ignore') | default('', true)}) }}
+  loop: "{{ cbom_discover_commands }}"
+  when: cbom_raw_dir | length > 0
+
+- name: Parse into a structured crypto inventory
+  ansible.builtin.set_fact:
+    cbom_host: "{{ cbom_raw | cbom_parse_ios(inventory_hostname) }}"
+
+- name: Show what was found
+  ansible.builtin.debug:
+    msg:
+      - "{{ cbom_host.hostname }}: {{ cbom_host.platform.model | default('unknown model', true) }} IOS-XE {{ cbom_host.platform.version | default('?', true) }}"
+      - "Crypto assets ({{ cbom_host.assets | length }}): {{ cbom_host.assets | map(attribute='name') | join(', ') }}"
+      - "Commands with no output: {{ (cbom_discover_commands | difference(cbom_host.commands_collected)) | join(', ') or 'none' }}"
+
+- name: Save raw output on the controller
+  ansible.builtin.copy:
+    content: "{{ item.value }}"
+    dest: "{{ cbom_output_dir }}/raw/{{ inventory_hostname }}/{{ item.key | replace(' ', '_') }}.txt"
+    mode: "0600"
+  loop: "{{ cbom_raw | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  delegate_to: localhost
+  check_mode: false
+  when: cbom_save_raw | bool
+
+- name: Write the combined discovery file on the controller
+  delegate_to: localhost
+  run_once: true
+  check_mode: false
+  block:
+    - name: Ensure the output directory exists
+      ansible.builtin.file:
+        path: "{{ cbom_output_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write discovery.json (lets report.yml run on its own from the CLI)
+      ansible.builtin.copy:
+        content: "{{ dict(ansible_play_hosts | zip(ansible_play_hosts | map('extract', hostvars, 'cbom_host'))) | to_nice_json }}"
+        dest: "{{ cbom_output_dir }}/discovery.json"
+        mode: "0644"
+
+- name: Hand the inventory to the next AAP workflow node
+  ansible.builtin.set_stats:
+    data:
+      cbom_discovery: "{{ dict(ansible_play_hosts | zip(ansible_play_hosts | map('extract', hostvars, 'cbom_host'))) }}"
+  run_once: true
+  when: cbom_discover_publish_stats | bool

@@ -1,0 +1,25 @@
+Router Self-Signed Certificate
+  Status: Available
+  Version: 3
+  Certificate Serial Number (hex): 01
+  Certificate Usage: General Purpose
+  Issuer: 
+    cn=IOS-Self-Signed-Certificate-1234567890
+  Subject:
+    Name: IOS-Self-Signed-Certificate-1234567890
+    cn=IOS-Self-Signed-Certificate-1234567890
+  Validity Date: 
+    start date: 09:00:12 UTC Jan 2 2026
+    end   date: 00:00:00 UTC Jan 1 2035
+  Subject Key Info:
+    Public Key Algorithm: rsaEncryption
+    RSA Public Key: (1024 bit)
+  Signature Algorithm: SHA256 with RSA Encryption
+  Fingerprint MD5: 11223344 55667788 99AABBCC DDEEFF00 
+  Fingerprint SHA1: 11223344 55667788 99AABBCC DDEEFF00 11223344 
+  X509v3 extensions:
+    X509v3 Subject Key ID: 11223344 55667788 99AABBCC DDEEFF00 11223344 
+    X509v3 Basic Constraints:
+        CA: TRUE
+  Associated Trustpoints: TP-self-signed-1234567890 
+  Storage: nvram:IOS-Self-Sig#1.cer

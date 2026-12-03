@@ -1,0 +1,22 @@
+---
+# Workflow node 4 (after the approval node): apply the approved, automatable actions,
+# verify them by re-discovering, then publish a post-remediation CBOM.
+- name: CBOM remediate - apply approved crypto hardening
+  hosts: "{{ cbom_target | default('pqc_routers') }}"
+  gather_facts: false
+  roles:
+    - cbom_remediate
+
+- name: CBOM remediate - publish post-remediation CBOM
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Build and publish the post-remediation CBOM
+      ansible.builtin.include_role:
+        name: cbom_report
+      vars:
+        cbom_report_from_hostvars: true
+        cbom_report_stage: post-remediation
+      when:
+        - cbom_post_report | default(true) | bool
+        - not ansible_check_mode

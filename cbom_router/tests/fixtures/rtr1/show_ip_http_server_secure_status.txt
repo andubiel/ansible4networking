@@ -1,0 +1,11 @@
+HTTP secure server status: Enabled
+HTTP secure server port: 443
+HTTP secure server ciphersuite: aes-128-cbc-sha aes-256-cbc-sha dhe-aes-128-cbc-sha ecdhe-rsa-aes-128-cbc-sha rsa-aes-cbc-sha2 rsa-aes-gcm-sha2 dhe-aes-cbc-sha2 dhe-aes-gcm-sha2 ecdhe-rsa-aes-cbc-sha2 ecdhe-rsa-aes-gcm-sha2
+HTTP secure server TLS version: TLSv1.2 TLSv1.1
+HTTP secure server client authentication: Disabled
+HTTP secure server PIV authentication: Disabled
+HTTP secure server PIV authorization only: Disabled
+HTTP secure server trustpoint: TP-self-signed-1234567890
+HTTP secure server peer validation trustpoint: 
+HTTP secure server ECDHE curve: secp256r1
+HTTP secure server active session modules: ALL

@@ -1,0 +1,32 @@
+---
+# Show commands that expose the cryptography the Cisco IOS-XE NDM/Router STIG checks look at
+# (SSH, HTTPS, IKE/IPsec, SNMPv3, NTP auth, key chains, local secrets, keys, certificates).
+# Add commands your STIG audit already runs; the parser ignores ones it doesn't know.
+cbom_discover_commands:
+  - show version
+  - show running-config
+  - show ip ssh
+  - show crypto key mypubkey rsa
+  - show crypto key mypubkey ec
+  - show crypto pki certificates verbose
+  - show ip http server secure status
+  - show snmp user
+  - show crypto ikev2 proposal
+
+# Reuse existing audit/STIG collection instead of connecting to the routers: set to a directory
+# containing <inventory_hostname>/<command with spaces as underscores>.txt
+# (e.g. rtr1/show_running-config.txt). Empty = collect live.
+cbom_raw_dir: ""
+
+# Also save the raw output on the controller under {{ cbom_output_dir }}/raw/<host>/
+# (useful for building new test fixtures; may contain sensitive config).
+cbom_save_raw: false
+
+# Before collecting, re-create local users that have a plaintext (type 0) password with an scrypt
+# (type 9) secret and the same password (read from the running config, never logged). This is the
+# one change discovery makes. IOS needs the user removed and re-created for this, which is done in
+# one session with the original line restored if the re-create fails. false = report only.
+cbom_discover_fix_user_secrets: true
+
+# Pass the structured inventory to the next AAP workflow node with set_stats
+cbom_discover_publish_stats: true

@@ -1,0 +1,16 @@
+---
+# initial = after discover (feeds the approval + remediate nodes)
+# post-remediation = called from remediate.yml with freshly re-discovered data
+cbom_report_stage: initial
+# true = build from cbom_host facts in this run instead of the cbom_discovery artifact
+cbom_report_from_hostvars: false
+
+# Gitea publishing. username / password / email are injected by the AAP "Gitea Credential";
+# publishing is skipped when they are not defined (e.g. CLI runs).
+cbom_publish_gitea: true
+cbom_gitea_repo_url: "http://{{ username }}:{{ password }}@aap:3000/gitea/network-demos-repo.git"
+cbom_gitea_branch: master
+cbom_gitea_dir: cbom_router/reports
+cbom_gitea_parent_dir: /tmp/cbom_gitea
+cbom_gitea_user_name: "{{ username | default('ansible') }}"
+cbom_gitea_user_email: "{{ email | default('ansible@localhost') }}"

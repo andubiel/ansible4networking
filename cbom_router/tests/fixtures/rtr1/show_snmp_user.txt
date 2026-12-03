@@ -1,0 +1,8 @@
+
+User name: netops
+Engine ID: 800000090300525400ABCDEF
+storage-type: nonvolatile        active
+Authentication Protocol: SHA
+Privacy Protocol: AES128
+Group-name: NETOPS
+
