@@ -1,0 +1,75 @@
+---
+# Works out which compliance roles a Splunk config change touches and sets
+# compliance_tags to their names. Expects 'config', the dict of logged CLI
+# commands built by the splunk_compliance rulebook. Leaves compliance_tags
+# undefined when nothing matches.
+#
+# Shared by compliance_check.yml, which runs the roles, and
+# trigger_ao_workflow.yml, which skips the AO workflow when no role applies.
+
+# Splunk reports changes as CLI lines (e.g. "ip http server") rather than
+# YANG paths, so build the list of services the stig-ios role turns off with
+# a 'no' command and match against that. It is read from the role's own vars
+# so a rule added there is picked up here too. Rules with _Parents (e.g.
+# 'no exec' under 'line aux 0') are left out: Splunk logs the bare child
+# command, which can't be tied to the line it was typed under.
+- name: Load the stig-ios rule variables
+  ansible.builtin.set_fact:
+    stig_vars: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../roles/stig-ios/vars/main.yml') | from_yaml }}"
+
+- name: Collect the services the stig-ios role disables with a 'no' command
+  ansible.builtin.set_fact:
+    stig_no_commands: "{{ stig_no_commands | default([]) + (item.value | select('match', '^no ') | map('regex_replace', '^no\\s+', '') | list) }}"
+  loop: "{{ stig_vars | ansible.builtin.dict2items | selectattr('key', 'match', '.*_Lines$') | list }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - (item.key | regex_replace('_Lines$', '_Parents')) not in stig_vars
+    - stig_vars[item.key | regex_replace('^(iosxeSTIG_stigrule_[0-9]+)_.*$', '\\1_Manage')] | default(false) | bool
+
+# Matches the command itself or the command plus arguments, so
+# "ip http server" and "service pad" hit but "no ip http server" (already
+# compliant) and "exec-timeout" style look-alikes do not.
+- name: Build the STIG match pattern
+  ansible.builtin.set_fact:
+    stig_no_regex: "^(?:{{ stig_no_commands | default([]) | map('regex_escape') | join('|') }})(?:\\s|$)"
+
+# A pasted block of commands arrives as one Splunk webhook, so config can hold
+# changes for several areas at once. Collect every role that applies rather
+# than keeping only the last match, so each one gets enforced.
+- name: set_fact when stig in key
+  ansible.builtin.set_fact:
+    compliance_tags: "{{ compliance_tags | default([]) | union(['stig-ios']) }}"
+  loop: "{{ config | ansible.builtin.dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: >-
+    'ip/Cisco_IOS_XE_http:http/server' in item.key or
+    'service/pad_conf/pad' in item.key or
+    'ip/bootp/server' in item.key or
+    (stig_no_commands | default([]) | length > 0 and
+     (item.key.split() | join(' ') | lower) is match(stig_no_regex))
+
+- name: set_fact when snmp in key
+  ansible.builtin.set_fact:
+    compliance_tags: "{{ compliance_tags | default([]) | union(['snmp']) }}"
+  loop: "{{ config | ansible.builtin.dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: "'snmp' in item.key"
+
+- name: set_fact when logging in key
+  ansible.builtin.set_fact:
+    compliance_tags: "{{ compliance_tags | default([]) | union(['logging']) }}"
+  loop: "{{ config | ansible.builtin.dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: "'logging' in item.key"
+
+- name: set_fact when ntp in key
+  ansible.builtin.set_fact:
+    compliance_tags: "{{ compliance_tags | default([]) | union(['ntp']) }}"
+  loop: "{{ config | ansible.builtin.dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: "'ntp' in item.key"

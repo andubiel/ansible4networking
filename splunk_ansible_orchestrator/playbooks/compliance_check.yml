@@ -1,0 +1,114 @@
+---
+- name: Examine Configuration Changes For Compliance 
+  hosts: "{{ _group }}"
+  gather_facts: False
+  vars: 
+   save: no 
+   ignore_all_errors: false
+
+  tasks:
+
+  - name: Grab Current Time
+    set_fact: current_time="{{ lookup('pipe','date +%Y-%m-%d\ %H:%M:%S') }}"
+
+  - name: Work out which compliance roles the changes touch
+    ansible.builtin.include_tasks: tasks/compliance_tags.yml
+
+  # The roles name the area they enforce as 'tag' in their ServiceNow tickets,
+  # so the loop variable keeps that name.
+  - name: Run Role for Compliance 
+    ansible.builtin.include_role:
+        name: "../roles/{{ tag }}"
+    loop: "{{ compliance_tags | default(['other']) }}"
+    loop_control:
+      loop_var: tag
+
+  # One ServiceNow incident per job, covering every device and every area that
+  # was remediated, rather than one per role per device. The roles record what
+  # they changed in compliance_findings; this gathers it from all the hosts.
+  - name: Raise a single ServiceNow incident for this job
+    run_once: true
+    delegate_to: localhost
+    vars:
+      job_findings: "{{ ansible_play_hosts | map('extract', hostvars, 'compliance_findings') | select('defined') | flatten(levels=1) }}"
+      ticket_hosts: "{{ job_findings | map(attribute='host') | unique | join(', ') }}"
+      ticket_areas: "{{ job_findings | map(attribute='role') | unique | join(', ') }}"
+    when: job_findings | length > 0
+    block:
+      - name: Create SNOW ticket
+        servicenow.itsm.incident:
+          instance:
+            host: "{{ SN_HOST }}"
+            username: "{{ SN_USERNAME }}"
+            password: "{{ SN_PASSWORD }}"
+          state: new
+          impact: high
+          urgency: high
+          caller: admin
+          short_description: "{{ ticket_hosts }} out of compliance for {{ ticket_areas }}"
+          description: |-
+            Configuration changed at {{ current_time }} on {{ ticket_hosts }} and was remediated for compliance (AAP job {{ awx_job_id | default('n/a') }}).
+
+            Changes reported:
+            {% for change in config %}
+            - {{ change }}
+            {% endfor %}
+
+            {% for f in job_findings %}
+            ##### {{ f.host }} - {{ f.role }}
+            Configuration before remediation: {{ f.before if f.before else 'n/a' }}
+            {% endfor %}
+        register: snow_var
+
+      - name: Resolve ticket
+        servicenow.itsm.incident:
+          instance:
+            host: "{{ SN_HOST }}"
+            username: "{{ SN_USERNAME }}"
+            password: "{{ SN_PASSWORD }}"
+          number: "{{ snow_var.record.number }}"
+          state: resolved
+          close_code: "Solved (Permanently)"
+          close_notes: |-
+            Problem appears fixed! Config replaced:
+            {% for f in job_findings %}
+            ##### {{ f.host }} - {{ f.role }}
+            {% for command in f.commands %}
+            {{ command }}
+            {% endfor %}
+            {% endfor %}
+          short_description: "{{ ticket_hosts }} has been remediated for {{ ticket_areas }}"
+
+      - name: Close ticket
+        servicenow.itsm.incident:
+          instance:
+            host: "{{ SN_HOST }}"
+            username: "{{ SN_USERNAME }}"
+            password: "{{ SN_PASSWORD }}"
+          close_code: "Solved (Permanently)"
+          close_notes: "The incident is closed"
+          state: closed
+          number: "{{ snow_var.record.number }}"
+          short_description: "{{ ticket_hosts }} is now compliant"
+
+      - name: Show incident number
+        ansible.builtin.debug:
+          msg:
+            - "{{ SN_HOST }}"
+            - "{{ snow_var.record.number }}"
+
+  handlers:
+    - name: NTP compliance violation
+      ansible.builtin.debug:
+        msg:
+          - "NTP config compliance violation on {{ inventory_hostname }}"
+
+    - name: Logging compliance violation
+      ansible.builtin.debug:
+        msg:
+          - "Logging compliance violation on {{ inventory_hostname }}"
+
+    - name: SNMP compliance violation
+      ansible.builtin.debug:
+        msg:
+          - "SNMP compliance violation on {{ inventory_hostname }}"

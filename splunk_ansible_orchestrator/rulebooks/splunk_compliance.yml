@@ -1,0 +1,133 @@
+---
+# Receives the Splunk alert that fires on a Cisco IOS CLI configuration change,
+# prints it in the activation log, and hands it to the Automation Orchestrator
+# workflow 'EDA | Splunk | Network Compliance' through that workflow's EDA
+# trigger. The workflow runs the 'EDA | Continuous Compliance' job template
+# (playbooks/compliance_check.yml) against the devices that
+# changed:
+#
+#   rulebook -> 'EDA | Trigger AO Workflow' job template
+#            -> AO EDA trigger 'Splunk to EDA'
+#            -> AO workflow node -> 'EDA | Continuous Compliance' job template
+#
+# The hop through a job template is because the call to AO is a token request
+# followed by the trigger request, and no single rulebook action can chain
+# two requests; see playbooks/trigger_ao_workflow.yml.
+#
+# The webhook source below is a placeholder. The rulebook activation maps the
+# AAP event stream 'Splunk config change' onto the source named
+# 'splunk_config_change', and at run time ansible-rulebook swaps the
+# ansible.eda.webhook plugin out for the event stream receiver. The webhook
+# stanza still has to be here, and the source still has to be *named*, because
+# the activation's source_mappings key off that name - an unnamed source cannot
+# be mapped and the activation fails to start.
+#
+# An event arriving through an event stream looks like this:
+#
+#   event.payload   the JSON body Splunk POSTed
+#   event.meta      endpoint, event stream name, and the request headers with
+#                   the Authorization header redacted
+#
+# The body is what the Event-Driven Ansible Add-on for Splunk sends in webhook
+# mode: a wrapper carrying the saved search name and the rows the saved search
+# returned.
+#
+#   {
+#     "sid": "scheduler__admin__search__...",
+#     "search_name": "Cisco IOS - CLI configuration change",
+#     "owner": "admin",
+#     "app": "search",
+#     "results_web_link": "http://splunk:8000/app/search/@go?sid=...",
+#     "results_rest_link": "https://splunk:8089/services/search/v2/jobs/.../results",
+#     "results": [
+#       {"_time": "...", "host": "Leaf1", "user": "admin",
+#        "command": "snmp-server location RACK-42", "_raw": "..."}
+#     ]
+#   }
+#
+# Watch out for 'results': the add-on sends a list when the alert matched
+# several changes in the same minute, but a bare dict when it matched exactly
+# one. Anything that walks it has to cope with both.
+
+- name: Splunk configuration-change compliance
+  # The job template brings its own inventory and the playbook targets the hosts
+  # passed in _group, but ansible-rulebook still requires a hosts entry on every
+  # ruleset.
+  hosts: all
+
+  sources:
+    - name: splunk_config_change
+      ansible.eda.webhook:
+        host: 0.0.0.0
+        port: 5000
+
+  rules:
+    # 'search_name' is set by the add-on on every webhook it sends, so it is a
+    # reliable marker that this really is a Splunk saved-search alert rather
+    # than something else that found the event stream URL.
+    #
+    # Only the first matching rule fires for an event, so the workflow
+    # trigger lives on this rule rather than on a rule of its own.
+    - name: When a Compliance Controlled Config Changes - Run AO Workflow
+      condition: event.payload.search_name is defined
+      actions:
+        - debug:
+            msg:
+              - "Splunk saved search '{{ event.payload.search_name }}' fired"
+              - "Search ID: {{ event.payload.sid }}"
+              - "Results: {{ event.payload.results }}"
+        # The whole event, meta included, so the raw syslog line and the
+        # headers Splunk sent are visible in the activation log too.
+        - debug:
+            var: event
+        # ao_payload is the body of the AO trigger request. The workflow passes
+        # each key through as ${trigger.<key>} to 'EDA | Continuous Compliance',
+        # whose playbook (compliance_check.yml) expects:
+        #   config  a dict whose keys it searches for snmp / logging / ntp to
+        #           pick the compliance role. Splunk sends CLI lines rather than
+        #           a YANG tree, so each logged command becomes a key, with the
+        #           Splunk row (host, user, _raw, ...) as its value. Every
+        #           logged command is passed through unfiltered, so STIG
+        #           violations such as "ip http server" or "service pad" reach
+        #           the playbook, which matches them against the services the
+        #           stig-ios role removes with a 'no' command. If Splunk's rex
+        #           failed to pull out 'command', the raw syslog line is used as
+        #           the key instead so the change is still checked.
+        #   _group  the play's hosts pattern - every device in the alert,
+        #           comma separated. Lowercased because Splunk reports the IOS
+        #           hostname (Leaf1) while the AAP inventory names the hosts
+        #           leaf1, and Ansible host patterns are case-sensitive.
+        # Both cope with 'results' being a bare dict. The config template builds
+        # a Python dict literal as text; ansible-rulebook renders with Jinja's
+        # native types, which turns that text back into a real dict.
+        #
+        # ao_webhook_path is the trigger's path in AO, shown on the 'Splunk to
+        # EDA' trigger node. It changes if that trigger is deleted and re-added.
+        - run_job_template:
+            name: "EDA | Trigger AO Workflow"
+            organization: "Network"
+            job_args:
+              extra_vars:
+                ao_webhook_path: a53bbfcc-b1e9-4ce5-afc0-f54abca53f05
+                ao_payload:
+                  config: >-
+                    {%- set r = event.payload.results -%}
+                    {%- set rows = [r] if r is mapping else r -%}
+                    {{ '{' }}{%- for row in rows -%}{{ (row.command | default(row._raw) | trim) | pprint }}: {{ row | pprint }}, {% endfor -%}{{ '}' }}
+                  _group: "{{ ([event.payload.results] if event.payload.results is mapping else event.payload.results) | map(attribute='host') | map('lower') | unique | join(',') }}"
+                  splunk_search_name: "{{ event.payload.search_name }}"
+                  splunk_sid: "{{ event.payload.sid }}"
+
+    # Anything else that reaches the event stream - a test event from the AAP
+    # UI, or a hand-rolled curl - still gets printed rather than silently
+    # dropped, which is what makes this usable while wiring the chain up.
+    #
+    # The 'event.payload is defined' half is not redundant. A bare negative
+    # condition also matches the initial fact the Drools engine asserts at
+    # startup, so without it the rule fires once against an empty event before
+    # any webhook has arrived.
+    - name: Print any other event that reaches the stream
+      condition: event.payload is defined and event.payload.search_name is not defined
+      actions:
+        - debug:
+            var: event

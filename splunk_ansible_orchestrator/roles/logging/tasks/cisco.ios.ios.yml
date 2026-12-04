@@ -1,0 +1,21 @@
+---
+- name: Check/Apply IOSXE logging configuration
+  cisco.ios.ios_logging_global:
+    config: "{{ logging_ios }}"   
+    state: replaced
+  notify: Logging compliance violation
+  register: logging_diff
+
+- ansible.builtin.debug:
+    msg:
+    - "current logging config"
+    - "{{ logging_diff.before }}"
+    - "replace commands (remediation)"
+    - "{{ logging_diff.commands | default ('no diff found') }}"
+
+# The playbook raises one ServiceNow incident for the whole job, so record
+# what was remediated here instead of opening a ticket per role.
+- name: Record the logging remediation for the job's ServiceNow incident
+  ansible.builtin.set_fact:
+    compliance_findings: "{{ compliance_findings | default([]) + [{'host': inventory_hostname, 'role': tag, 'before': logging_diff.before | default({}), 'commands': logging_diff.commands | default([])}] }}"
+  when: logging_diff.changed

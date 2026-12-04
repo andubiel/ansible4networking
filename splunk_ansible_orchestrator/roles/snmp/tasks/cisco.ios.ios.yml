@@ -1,0 +1,56 @@
+---
+- name: Read the current SNMP configuration
+  cisco.ios.ios_snmp_server:
+    state: gathered
+  register: snmp_now
+
+- name: Start the list of users to enforce
+  ansible.builtin.set_fact:
+    snmp_users_wanted: []
+
+# IOS never shows SNMPv3 user secrets, so a configured user can never match the
+# desired one and state: replaced would re-send it on every run. Each re-send
+# is logged as a CLI change, which Splunk alerts on, which launches this role
+# again - a loop that also opens a ServiceNow incident every time round. So a
+# user counts as compliant when everything the device does show for it
+# matches, and the device's own entry is passed through; only users that are
+# missing or differ are sent with their secrets.
+- name: Keep the SNMPv3 users that already match
+  ansible.builtin.set_fact:
+    snmp_users_wanted: "{{ snmp_users_wanted | default([]) + [on_device[0] if on_device | length > 0 else item] }}"
+  loop: "{{ snmp_ios.users | default([]) }}"
+  loop_control:
+    label: "{{ item.username }}"
+  vars:
+    on_device: >-
+      {{ snmp_now.gathered.users | default([])
+         | selectattr('username', 'eq', item.username)
+         | selectattr('group', 'eq', item.group | default(none))
+         | selectattr('version', 'eq', item.version | default(none))
+         | selectattr('authentication', 'defined')
+         | selectattr('authentication.algorithm', 'eq', (item.authentication | default({})).algorithm | default(none))
+         | selectattr('encryption', 'defined')
+         | selectattr('encryption.priv', 'eq', (item.encryption | default({})).priv | default(none))
+         | selectattr('encryption.priv_option', 'eq', (item.encryption | default({})).priv_option | default(none) | string)
+         | list }}
+
+- name: Check/Apply SNMPv3 Authentication/Encryption Configuration
+  cisco.ios.ios_snmp_server:
+      config: "{{ snmp_ios | combine({'users': snmp_users_wanted | default([])}) }}"
+      state: replaced
+  notify: SNMP compliance violation
+  register: snmp_diff
+
+- ansible.builtin.debug:
+    msg:
+    - "current snmp config"
+    - "{{ snmp_diff.before }}"
+    - "replace commands (remediation)"
+    - "{{ snmp_diff.commands | default ('no diff found') }}"
+
+# The playbook raises one ServiceNow incident for the whole job, so record
+# what was remediated here instead of opening a ticket per role.
+- name: Record the snmp remediation for the job's ServiceNow incident
+  ansible.builtin.set_fact:
+    compliance_findings: "{{ compliance_findings | default([]) + [{'host': inventory_hostname, 'role': tag, 'before': snmp_diff.before | default({}), 'commands': snmp_diff.commands | default([])}] }}"
+  when: snmp_diff.changed

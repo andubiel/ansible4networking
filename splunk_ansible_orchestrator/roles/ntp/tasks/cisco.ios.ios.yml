@@ -1,0 +1,21 @@
+# Check ntp servers' IP address before replacing
+- name: Check/Replace existing NTP for compliance
+  cisco.ios.ios_ntp_global:
+    config: "{{ ntp_ios }}"
+    state: replaced
+  notify: NTP compliance violation
+  register: ntp_diff
+
+- ansible.builtin.debug:
+    msg:
+    - "current ntp config"
+    - "{{ ntp_diff.before }}"
+    - "replace commands (remediation)"
+    - "{{ ntp_diff.commands | default ('no diff found') }}"
+ 
+# The playbook raises one ServiceNow incident for the whole job, so record
+# what was remediated here instead of opening a ticket per role.
+- name: Record the ntp remediation for the job's ServiceNow incident
+  ansible.builtin.set_fact:
+    compliance_findings: "{{ compliance_findings | default([]) + [{'host': inventory_hostname, 'role': tag, 'before': ntp_diff.before | default({}), 'commands': ntp_diff.commands | default([])}] }}"
+  when: ntp_diff.changed

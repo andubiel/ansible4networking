@@ -1,0 +1,86 @@
+---
+# Hands a Splunk config-change event to an Automation Orchestrator workflow
+# through its EDA trigger; AO then launches the job templates the workflow
+# defines. Run by the 'EDA | Trigger AO Workflow' job template, which the
+# splunk_compliance rulebook launches.
+#
+# Why a job template and not the rulebook's run_playbook: an AAP activation
+# never receives the project, so a playbook in this repo is not on disk where
+# the rulebook runs, and calling AO takes two requests (token, then trigger),
+# which no single rulebook action can chain.
+#
+# AO is reached by its route hostname. aap-demo maps that name to the cluster
+# ingress for pods in the AAP namespace; the AO service names are not
+# reachable from there.
+#
+# Expects:
+#   ao_url, ao_client_id, ao_client_secret
+#                     from the 'AO webhook caller' credential on the job
+#                     template - a client credential of the AO service account
+#                     the trigger authorizes
+#   ao_webhook_path   the EDA trigger's webhook path, as shown on the trigger
+#                     node in AO
+#   ao_payload        the JSON body; the workflow reads it as ${trigger.<key>}
+#
+# AO runs the *published* version of the workflow, and only while it is
+# enabled. A 404 here usually means the workflow was unpublished or disabled.
+
+- name: Trigger an Automation Orchestrator workflow
+  hosts: localhost
+  gather_facts: false
+  connection: local
+
+  tasks:
+    # Only start the workflow for changes a compliance role enforces. Anything
+    # else would end up in the 'other' role, which only prints it, and a burst
+    # of unrelated lines (a reboot replaying the startup config, say) would
+    # launch the workflow once a minute for nothing.
+    - name: Work out which compliance roles the changes touch
+      vars:
+        config: "{{ ao_payload.config }}"
+      ansible.builtin.include_tasks: tasks/compliance_tags.yml
+
+    - name: Stop when no compliance role applies
+      when: compliance_tags | default([]) | length == 0
+      block:
+        - name: Report the changes that were left alone
+          ansible.builtin.debug:
+            msg: "No compliance rule covers these changes, so the AO workflow was not triggered: {{ ao_payload.config.keys() | list }}"
+
+        - name: End the play
+          ansible.builtin.meta: end_play
+
+    # Service account tokens last 15 minutes and there is no refresh token, so
+    # take a fresh one per event. The token endpoint accepts the client
+    # credential as HTTP Basic, which keeps the secret in the uri password
+    # parameter - masked in the output without hiding errors behind no_log.
+    - name: Get an AO access token for the service account
+      ansible.builtin.uri:
+        url: "{{ ao_url | regex_replace('/+$', '') }}/api/v1/auth/token"
+        method: POST
+        url_username: "{{ ao_client_id }}"
+        url_password: "{{ ao_client_secret }}"
+        force_basic_auth: true
+        body_format: form-urlencoded
+        body:
+          grant_type: client_credentials
+        # AO is served with the cluster's self-signed ingress certificate.
+        validate_certs: false
+        status_code: [200]
+      register: ao_token
+
+    - name: Send the event to the workflow's EDA trigger
+      ansible.builtin.uri:
+        url: "{{ ao_url | regex_replace('/+$', '') }}/api/v1/webhooks/eda/{{ ao_webhook_path }}"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ ao_token.json.access_token }}"
+        body_format: json
+        body: "{{ ao_payload }}"
+        validate_certs: false
+        status_code: [202]
+      register: ao_trigger
+
+    - name: Report the workflow execution
+      ansible.builtin.debug:
+        msg: "{{ ao_trigger.json.message }} - execution {{ ao_trigger.json.execution_id }}"

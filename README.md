@@ -16,6 +16,7 @@ Each meetup session features a speaker in the first half and a live demo in the 
 - **[Introduction to Ansible Automation Orchestrator and MCP for Networking](automation_orchestrator__mcp/README.md)** — Ansible Automation Orchestrator and MCP for network automation (meetup Oct 29th, 2026, [recording](https://youtu.be/-zheXw8zsy8?si=DnmVZjlp7Y4BF4zm))
 - **[Shared VLANs with Private VLANs, VRF-Lite and 802.1Q](shared_vlans/README.md)** — isolating endpoints on a single shared subnet using PVLANs, VRF-Lite and trunking on Catalyst 9000v, deployed in containerlab from an AAP workflow that opens and closes a ServiceNow incident and rolls back on failure ([NX-OS variant](shared_vlans/shared_vlans_n9kv/README.md))
 - **[Router PQC CBOM](cbom_router/README.md)** — builds a CycloneDX 1.6 Cryptographic Bill of Materials for Cisco IOS-XE c8000v routers and flags quantum-vulnerable crypto against CNSA 2.0 / NIST PQC timelines. Runs as an AAP workflow (discover → report → approval → remediate)
+- **[Continuous Compliance with Splunk and Automation Orchestrator](splunk_ansible_orchestrator/README.md)** — Splunk detects CLI config changes on Cisco IOS-XE switches, Event-Driven Ansible triggers an Automation Orchestrator workflow, and drift from the NTP / logging / SNMP / STIG baseline is remediated automatically, with a ServiceNow incident opened and closed along the way ([recording](https://youtu.be/uFuMH9-8edI?si=vG4RX5XBWCw-GfKu))
 
 ## Featured Demos
 

@@ -1,0 +1,37 @@
+---
+# vars file for compliance
+# IOS-XE Compliance
+#Logging
+#
+# The role applies this with state: replaced, so anything left out is removed
+# from the device. The Splunk syslog host and the origin-id are therefore part
+# of the baseline: without them, every compliance run would cut the switch off
+# from Splunk, and with it the config-change alert that triggers compliance in
+# the first place. The values match splunk/setup_splunk.yml.
+#
+# trap has to be informational: the config-change, login and link events
+# Splunk works from are severity 5 and 6. It must also stay listed. The module
+# reads the IOS default back as informational, so leaving it out makes
+# replaced push 'no logging trap', which on IOS-XE turns syslog to every
+# logging host off altogether rather than restoring the default.
+logging_ios:
+  buffered:
+    severity: notifications
+    size: 12000
+  console:
+    severity: critical
+  facility: local5
+  hosts:
+  - hostname: "{{ splunk_syslog_dst | default('172.20.20.1') }}"
+    vrf: "{{ switch_mgmt_vrf | default('Mgmt-vrf') }}"
+    transport:
+      udp:
+        port: "{{ splunk_syslog_port | default(1544) | int }}"
+  monitor:
+    severity: warnings
+  origin_id:
+    tag: hostname
+  snmp_trap:
+  - errors
+  trap: informational
+  userinfo: True
