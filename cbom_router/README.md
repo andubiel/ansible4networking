@@ -141,12 +141,52 @@ Each algorithm gets `nistQuantumSecurityLevel` (0 = broken by a quantum computer
 
 | Property | Values |
 |---|---|
-| `cbom-router:risk` | `critical` classically weak today (DES/3DES, MD5, SHA-1, RSA/DH < 2048, type 5/7 secrets, cleartext) · `high` **quantum-vulnerable asymmetric** (RSA, DSA, ECDSA, ECDH, classic DH, X25519/Ed25519) · `medium` below CNSA 2.0 symmetric/hash strength (AES-128/192, SHA-256) · `low` CNSA 2.0 aligned (AES-256, SHA-384/512, scrypt, PPK) |
+| `cbom-router:risk` | `critical` classically weak today (DES/3DES, MD5, SHA-1, RSA/DH < 2048, type 5/7 secrets, cleartext) · `high` **quantum-vulnerable asymmetric** (RSA, DSA, ECDSA, ECDH, classic DH, X25519/Ed25519) · `medium` below the baseline's strength (CNSA 2.0: AES-128/192, SHA-256, ML-KEM-512/768; NIST IR 8547: SHA-224, ML-KEM-512) · `low` aligned with the baseline |
 | `cbom-router:quantum-vulnerable` | `true` for Shor-breakable algorithms |
 | `cbom-router:quantum-threat` | `shor`, `grover`, `classical-weak`, `none` |
-| `cbom-router:cnsa2` | `approved`, `transitional (CNSA 1.0)` (RSA ≥ 3072, P-384, DH ≥ 3072), `not-approved` |
+| `cbom-router:cnsa2` | `approved`, `transitional (CNSA 1.0)` (RSA ≥ 3072, P-384, DH ≥ 3072), `not-approved` (always CNSA 2.0, whatever the baseline) |
+| `cbom-router:baseline` / `compliance` | The scoring baseline, and the status under it, e.g. `deprecated after 2030, disallowed after 2035` |
+| `cbom-router:target-date` / `target-date-basis` | When the baseline expects it fixed (`now`, a year, `review`), and why |
 | `cbom-router:recommended-replacement` | e.g. `ML-KEM-1024 (FIPS 203)`, `ML-DSA-87 (FIPS 204)`, `AES-256-GCM` |
 | `cbom-router:used-in` | Where it is used, e.g. `SSH kex [key-exchange]`, `IKEv2 proposal PROP-LEGACY [ke (group 14)]` |
+
+#### Scoring baseline and target dates
+
+`cbom_policy.baseline` in `group_vars/all/cbom.yml` chooses the policy findings are judged against.
+The CNSA 2.0 status is reported either way, so you can see both.
+
+| Finding | `cnsa2` (default) | `nist-ir-8547` |
+|---|---|---|
+| Classically weak (SHA-1, 3DES, RSA < 2048, cleartext) | critical, `now` | critical, `now` |
+| Quantum-vulnerable at 112-bit (RSA-2048, DH-2048) | high, `2030` | high, `2030` (disallowed 2035) |
+| Other quantum-vulnerable (RSA-3072+, P-256/P-384) | high, `2030` | high, `2035` |
+| AES-128, SHA-256 | medium, `now` (CNSA 1.0 already requires AES-256/SHA-384) | not a finding |
+| SHA-224 | medium, `now` | medium, `2030` |
+| ML-KEM-768 (alone or hybrid) | medium, `2030` | not a finding |
+| ML-KEM-512 | medium, `2030` | medium, `review` |
+| Unrecognised algorithm | medium, `review` | medium, `review` |
+
+CNSA 2.0 dates: new NSS acquisitions compliant from 1 January 2027; networking equipment and firmware
+signing CNSA 2.0-only by 2030; operating systems, web/cloud and traditional IT by 2033. NIST IR 8547
+(draft): 112-bit quantum-vulnerable algorithms deprecated after 2030, all of them disallowed after 2035.
+
+Each finding in `<host>.plan.json` and `summary.md` carries `target_date` and `target_date_basis`.
+Plan actions that wait on the vendor (`vendor`, `firmware/hardware`, such as `pqc-platform`) get the
+date for quantum-vulnerable crypto on network equipment. The summary shows the router's
+**next target**. Override any category with `cbom_policy.deadlines`, for example to plan against your
+own refresh cycle:
+
+```yaml
+cbom_policy:
+  baseline: nist-ir-8547
+  deadlines:
+    quantum_vulnerable: "2033"   # categories: classical_weak, below_baseline, kem_below_baseline,
+                                 # quantum_vulnerable_112, quantum_vulnerable, unknown
+```
+
+The baseline only changes scoring. Remediation still renders what the rest of `cbom_policy` asks for
+(AES-256, `pqc_vpn.pqc`, ...). With `nist-ir-8547` you may want `pqc_vpn.pqc: mlkem768`. With either
+baseline, IPsec transform-sets and SNMPv3 users are only changed when they are a finding.
 
 Each router also gets a **priority** to help order refreshes and upgrades:
 

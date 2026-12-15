@@ -3,8 +3,8 @@ CycloneDX {{ cbom_result.spec_version }} files: {{ cbom_stage_dir }}{% if cbom_p
 
 {% for host, r in cbom_result.hosts.items() %}
 --- {{ host }} ({{ r.summary.model | default('?', true) }} IOS-XE {{ r.summary.version | default('?', true) }}) ---
-Priority: {{ r.summary.priority }}
-Findings: critical={{ r.summary.findings.critical }} high={{ r.summary.findings.high }} medium={{ r.summary.findings.medium }}  | algorithms={{ r.summary.algorithms }}  | CNSA 2.0 ready: {{ r.summary.cnsa2_ready }}
+Priority: {{ r.summary.priority }}  | baseline: {{ r.summary.baseline | default('NSA CNSA 2.0') }}  | next target: {{ r.summary.next_target_date | default('-', true) }}
+Findings: critical={{ r.summary.findings.critical }} high={{ r.summary.findings.high }} medium={{ r.summary.findings.medium }}  | algorithms={{ r.summary.algorithms }}  | baseline ready: {{ r.summary.baseline_ready | default(r.summary.cnsa2_ready) }}  | CNSA 2.0 ready: {{ r.summary.cnsa2_ready }}
 Quantum-vulnerable: {{ r.summary.quantum_vulnerable_algorithms | join(', ') or 'none' }}
 PQC mitigations: {{ r.summary.pqc_mitigations | join(', ') or 'none' }}
 {% set auto = r.plan | selectattr('auto') | list %}
@@ -23,7 +23,7 @@ Automatic after approval ({{ auto | length }}):
 {% endfor %}
 Manual / peer-coordinated / firmware ({{ manual | length }}):
 {% for a in manual %}
-  [{{ a.remediation_path }}] {{ a.title }}{{ ' (enable with ' ~ a.toggle ~ ')' if a.toggle else '' }}
+  [{{ a.remediation_path }}] {{ a.title }}{{ ' (enable with ' ~ a.toggle ~ ')' if a.toggle else '' }}{{ ' - target ' ~ a.target_date if a.target_date is defined else '' }}
 {% endfor %}
 
 {% endfor %}

@@ -1,12 +1,12 @@
-# Router CBOM - post-remediation (2026-12-15T15:53:36Z)
+# Router CBOM - post-remediation (2026-12-15T20:33:35Z)
 
 CycloneDX 1.6 (ECMA-424) cryptographic bills of materials, one per router
 (`<host>.cdx.json`), with findings and the remediation plan in `<host>.plan.json`.
 
 | Router | Model | IOS-XE | Priority | Critical | High | Medium | Quantum-vulnerable | CNSA 2.0 ready |
 |---|---|---|---|---|---|---|---|---|
-| pqc_rtr1 | C8000V | 26.02.01 | P1 - classically weak crypto, fix now | 1 | 11 | 1 | ECDH-P384, ECDSA-P384, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA | False |
-| pqc_rtr2 | C8000V | 26.02.01 | P1 - classically weak crypto, fix now | 1 | 11 | 1 | ECDH-P384, ECDSA-P384, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA | False |
+| pqc_rtr1 | C8000V | 26.02.01 | P2 - quantum harvest-now-decrypt-later exposure | 0 | 11 | 1 | ECDH-P384, ECDSA-P384, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA | False |
+| pqc_rtr2 | C8000V | 26.02.01 | P2 - quantum harvest-now-decrypt-later exposure | 0 | 11 | 1 | ECDH-P384, ECDSA-P384, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA | False |
 
 Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH < 2048, cleartext);
 **high** = quantum-vulnerable asymmetric crypto (RSA, ECDSA, ECDH, DH: broken by Shor's algorithm);
@@ -14,14 +14,13 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
 
 ## pqc_rtr1
 
-**Priority:** P1 - classically weak crypto, fix now  
+**Priority:** P2 - quantum harvest-now-decrypt-later exposure  
 **PQC mitigations in place:** none
 
 ### Findings
 
 | Risk | Where | Algorithm | Use | Quantum | CNSA 2.0 | Replace with |
 |---|---|---|---|---|---|---|
-| critical | username admin password | Plaintext / no cryptography | type 0 | classical-weak | not-approved | Use an encrypted, authenticated protocol |
 | high | CA Certificate SLA-TrustPoint Trustpool | RSA-2048 | subject public key | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | CA Certificate SLA-TrustPoint Trustpool | SHA256 with RSA | certificate signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | IKEv2 proposal PQC-PROP | ECDH-P384 | ke (group 20) | vulnerable (shor) | transitional (CNSA 1.0) | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
@@ -67,12 +66,6 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
    proposal PQC-PROP
   ! then re-key the tunnels: clear crypto session
   ```
-- **Re-hash username admin password with scrypt (type 9)** (manual, manual)  
-  Stored as type 0 (Plaintext / no cryptography). IOS rejects adding a secret while the password exists, so remove and re-create the user from a second session (or console) and test a new login before closing it. Type 0 users are re-created automatically by discovery (cbom_discover_fix_user_secrets).
-  ```
-  no username admin
-  username admin privilege 15 algorithm-type scrypt secret <PASSWORD>
-  ```
 - **Keep Cisco's built-in CA Certificate SLA-TrustPoint Trustpool (cn=Cisco Licensing Root CA, o=Cisco): it can't be re-enrolled** (vendor, manual)  
   Key rsaEncryption 2048 bits, signature SHA256 with RSA Encryption. This is a Cisco trust anchor shipped with IOS-XE (SLA-TrustPoint is used by Smart Licensing). The router can't re-enroll or re-key it, and removing it breaks the features that rely on it. Cisco replaces it through software updates: track it under the firmware/hardware action.
 - **Plan PQC firmware/hardware path for quantum-vulnerable asymmetric crypto** (firmware/hardware, manual)  
@@ -80,14 +73,13 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
 
 ## pqc_rtr2
 
-**Priority:** P1 - classically weak crypto, fix now  
+**Priority:** P2 - quantum harvest-now-decrypt-later exposure  
 **PQC mitigations in place:** none
 
 ### Findings
 
 | Risk | Where | Algorithm | Use | Quantum | CNSA 2.0 | Replace with |
 |---|---|---|---|---|---|---|
-| critical | username admin password | Plaintext / no cryptography | type 0 | classical-weak | not-approved | Use an encrypted, authenticated protocol |
 | high | CA Certificate SLA-TrustPoint Trustpool | RSA-2048 | subject public key | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | CA Certificate SLA-TrustPoint Trustpool | SHA256 with RSA | certificate signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | IKEv2 proposal PQC-PROP | ECDH-P384 | ke (group 20) | vulnerable (shor) | transitional (CNSA 1.0) | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
@@ -132,12 +124,6 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
    match fvrf any
    proposal PQC-PROP
   ! then re-key the tunnels: clear crypto session
-  ```
-- **Re-hash username admin password with scrypt (type 9)** (manual, manual)  
-  Stored as type 0 (Plaintext / no cryptography). IOS rejects adding a secret while the password exists, so remove and re-create the user from a second session (or console) and test a new login before closing it. Type 0 users are re-created automatically by discovery (cbom_discover_fix_user_secrets).
-  ```
-  no username admin
-  username admin privilege 15 algorithm-type scrypt secret <PASSWORD>
   ```
 - **Keep Cisco's built-in CA Certificate SLA-TrustPoint Trustpool (cn=Cisco Licensing Root CA, o=Cisco): it can't be re-enrolled** (vendor, manual)  
   Key rsaEncryption 2048 bits, signature SHA256 with RSA Encryption. This is a Cisco trust anchor shipped with IOS-XE (SLA-TrustPoint is used by Smart Licensing). The router can't re-enroll or re-key it, and removing it breaks the features that rely on it. Cisco replaces it through software updates: track it under the firmware/hardware action.

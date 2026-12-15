@@ -1,17 +1,6 @@
 {
   "findings": [
     {
-      "algorithm": "Plaintext / no cryptography",
-      "asset": "username admin password",
-      "cnsa2": "not-approved",
-      "quantum_vulnerable": false,
-      "remediation_path": "manual",
-      "replacement": "Use an encrypted, authenticated protocol",
-      "risk": "critical",
-      "role": "type 0",
-      "threat": "classical-weak"
-    },
-    {
       "algorithm": "RSA-2048",
       "asset": "CA Certificate SLA-TrustPoint Trustpool",
       "cnsa2": "not-approved",
@@ -595,21 +584,6 @@
     },
     {
       "auto": false,
-      "id": "secret-username-admin-password",
-      "lines": [],
-      "parents": [],
-      "remediation_path": "manual",
-      "suggested": [
-        "no username admin",
-        "username admin privilege 15 algorithm-type scrypt secret <PASSWORD>"
-      ],
-      "title": "Re-hash username admin password with scrypt (type 9)",
-      "toggle": null,
-      "type": "manual",
-      "why": "Stored as type 0 (Plaintext / no cryptography). IOS rejects adding a secret while the password exists, so remove and re-create the user from a second session (or console) and test a new login before closing it. Type 0 users are re-created automatically by discovery (cbom_discover_fix_user_secrets)."
-    },
-    {
-      "auto": false,
       "id": "cert-sla-trustpoint-01",
       "lines": [],
       "parents": [],
@@ -650,7 +624,7 @@
     "cnsa2_ready": false,
     "components": 41,
     "findings": {
-      "critical": 1,
+      "critical": 0,
       "high": 23,
       "medium": 12
     },
@@ -658,7 +632,7 @@
     "hostname": "R2",
     "model": "C8000V",
     "pqc_mitigations": [],
-    "priority": "P1 - classically weak crypto, fix now",
+    "priority": "P2 - quantum harvest-now-decrypt-later exposure",
     "quantum_vulnerable_algorithms": [
       "DH-MODP-2048",
       "DH-MODP-4096",

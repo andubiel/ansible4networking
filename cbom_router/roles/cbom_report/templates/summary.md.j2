@@ -3,15 +3,19 @@
 CycloneDX {{ cbom_result.spec_version }} (ECMA-424) cryptographic bills of materials, one per router
 (`<host>.cdx.json`), with findings and the remediation plan in `<host>.plan.json`.
 
-| Router | Model | IOS-XE | Priority | Critical | High | Medium | Quantum-vulnerable | CNSA 2.0 ready |
-|---|---|---|---|---|---|---|---|---|
+Scoring baseline: **{{ (cbom_result.fleet.hosts | first | default({})).baseline | default('NSA CNSA 2.0', true) }}** (`cbom_policy.baseline`).
+
+| Router | Model | IOS-XE | Priority | Critical | High | Medium | Next target | Quantum-vulnerable | Baseline ready | CNSA 2.0 ready |
+|---|---|---|---|---|---|---|---|---|---|---|
 {% for s in cbom_result.fleet.hosts %}
-| {{ s.host }} | {{ s.model }} | {{ s.version }} | {{ s.priority }} | {{ s.findings.critical }} | {{ s.findings.high }} | {{ s.findings.medium }} | {{ s.quantum_vulnerable_algorithms | join(', ') }} | {{ s.cnsa2_ready }} |
+| {{ s.host }} | {{ s.model }} | {{ s.version }} | {{ s.priority }} | {{ s.findings.critical }} | {{ s.findings.high }} | {{ s.findings.medium }} | {{ s.next_target_date | default('-', true) }} | {{ s.quantum_vulnerable_algorithms | join(', ') }} | {{ s.baseline_ready | default(s.cnsa2_ready) }} | {{ s.cnsa2_ready }} |
 {% endfor %}
 
 Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH < 2048, cleartext);
 **high** = quantum-vulnerable asymmetric crypto (RSA, ECDSA, ECDH, DH: broken by Shor's algorithm);
-**medium** = below CNSA 2.0 symmetric/hash strength (AES-128/192, SHA-256: weakened by Grover's algorithm).
+**medium** = below the baseline's strength (CNSA 2.0: AES-128/192, SHA-256, ML-KEM-512/768; NIST IR 8547: 112-bit symmetric/hash, ML-KEM-512).
+**Target** = when the baseline expects the finding fixed: `now` (weak today, or already required), a year, or `review`.
+Target dates can be overridden with `cbom_policy.deadlines`.
 
 {% for host, r in cbom_result.hosts.items() %}
 ## {{ host }}
@@ -21,16 +25,16 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
 
 ### Findings
 
-| Risk | Where | Algorithm | Use | Quantum | CNSA 2.0 | Replace with |
-|---|---|---|---|---|---|---|
+| Risk | Target | Where | Algorithm | Use | Quantum | Baseline | CNSA 2.0 | Replace with |
+|---|---|---|---|---|---|---|---|---|
 {% for f in r.findings %}
-| {{ f.risk }} | {{ f.asset }} | {{ f.algorithm }} | {{ f.role | default('', true) }} | {{ 'vulnerable (' ~ f.threat ~ ')' if f.quantum_vulnerable else f.threat }} | {{ f.cnsa2 }} | {{ f.replacement | default('', true) }} |
+| {{ f.risk }} | {{ f.target_date | default('', true) }} | {{ f.asset }} | {{ f.algorithm }} | {{ f.role | default('', true) }} | {{ 'vulnerable (' ~ f.threat ~ ')' if f.quantum_vulnerable else f.threat }} | {{ f.compliance | default('', true) }} | {{ f.cnsa2 }} | {{ f.replacement | default('', true) }} |
 {% endfor %}
 
 ### Remediation plan
 
 {% for a in r.plan %}
-- **{{ a.title }}** ({{ a.remediation_path }}, {{ 'automatic after approval' if a.auto else 'manual' }}{{ ', toggle `' ~ a.toggle ~ '`' if a.toggle else '' }})  
+- **{{ a.title }}** ({{ a.remediation_path }}, {{ 'automatic after approval' if a.auto else 'manual' }}{{ ', toggle `' ~ a.toggle ~ '`' if a.toggle else '' }}{{ ', target ' ~ a.target_date if a.target_date is defined else '' }})  
   {{ a.why }}
 {% set cmds = (a.parents + (a.lines | map('regex_replace', '^', ' ' if a.parents else '') | list)) if a.lines else (a.suggested | default([])) %}
 {% if cmds %}

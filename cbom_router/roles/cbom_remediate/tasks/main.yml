@@ -332,31 +332,18 @@
         cbom_actions: >-
           {{ cbom_actions | rejectattr('type', 'equalto', 'key_zeroize') | list + cbom_zeroize }}
 
-    - name: Unused RSA keys - enter configuration mode
-      ansible.netcommon.cli_command:
-        command: configure terminal
-      when: cbom_zeroize | length > 0
-
+    # One config session: separate cli_command tasks don't share config mode (network_cli sends
+    # 'end' before each task), and ios_config can't answer the yes/no prompt.
     - name: Delete unused RSA keys (can't be undone)
-      ansible.netcommon.cli_command:
-        command: "crypto key zeroize rsa {{ item.label }}"
-        prompt: "yes/no"
-        answer: "yes"
-      loop: "{{ cbom_zeroize }}"
-      loop_control:
-        label: "{{ item.label }}"
-
-  always:
-    - name: Unused RSA keys - leave configuration mode
-      ansible.netcommon.cli_command:
-        command: end
-      failed_when: false
-      when: cbom_zeroize | default([]) | length > 0
+      cbom_zeroize_keys:
+        labels: "{{ cbom_zeroize | map(attribute='label') | list }}"
+      register: cbom_zeroize_result
+      when: cbom_zeroize | length > 0
 
     - name: Unused RSA keys - save the configuration
       cisco.ios.ios_config:
         save_when: modified
-      when: cbom_zeroize | default([]) | length > 0
+      when: cbom_zeroize_result is changed
 
 - name: Re-discover to verify the result
   ansible.builtin.include_role:

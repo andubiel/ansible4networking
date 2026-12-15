@@ -10,6 +10,19 @@ cbom_output_dir: /tmp/cbom_reports
 # symmetric/hash choices (AES-256, SHA-384/512). Check every keyword against your release
 # (e.g. 'ip ssh server algorithm kex ?', 'ip http secure-ciphersuite ?') before enabling.
 cbom_policy:
+  # Scoring baseline: what findings, compliance and target dates are judged against.
+  #   cnsa2         NSA CNSA 2.0 (National Security Systems): ML-KEM-1024, AES-256, SHA-384/512;
+  #                 networking equipment CNSA 2.0-only by 2030. AES-128/SHA-256/ML-KEM-768 are findings.
+  #   nist-ir-8547  NIST IR 8547 (most commercial/federal non-NSS): 112-bit quantum-vulnerable crypto
+  #                 deprecated after 2030, all quantum-vulnerable disallowed after 2035; AES-128,
+  #                 SHA-256 and ML-KEM-768 are fine. With this you may also want pqc_vpn.pqc: mlkem768.
+  # The CNSA 2.0 column/readiness is always reported as well. This only changes scoring; the
+  # remediation targets below (ssh, ike, pqc_vpn, ...) are set separately.
+  baseline: cnsa2
+  # Override target dates per category (a year, "now" or "review"). Categories:
+  # classical_weak, below_baseline, kem_below_baseline, quantum_vulnerable_112, quantum_vulnerable, unknown
+  # deadlines:
+  #   quantum_vulnerable: "2033"
   rsa_min_bits: 3072
   ssh:
     encryption: [aes256-gcm, aes256-ctr]

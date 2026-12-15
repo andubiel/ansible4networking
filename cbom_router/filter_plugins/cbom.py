@@ -769,6 +769,99 @@ def _info(key):
     return d
 
 
+# Scoring baseline: which policy findings, compliance and target dates are judged against.
+# Set with cbom_policy.baseline. Target dates per category can be overridden with cbom_policy.deadlines.
+_BASELINES = {
+    "cnsa2": {
+        "label": "NSA CNSA 2.0 (National Security Systems)",
+        "deadlines": {"classical_weak": "now", "below_baseline": "now", "kem_below_baseline": "2030",
+                      "quantum_vulnerable_112": "2030", "quantum_vulnerable": "2030", "unknown": "review"},
+        "basis": {
+            "classical_weak": "Classically broken or weak today",
+            "below_baseline": "CNSA 1.0 already requires AES-256 and SHA-384/512 for NSS; CNSA 2.0 keeps them",
+            "kem_below_baseline": "CNSA 2.0 requires ML-KEM-1024; networking equipment CNSA 2.0 only by 2030",
+            "quantum_vulnerable_112": "CNSA 2.0: networking equipment (routers, VPNs) and firmware signing use CNSA 2.0 "
+                                      "algorithms exclusively by 2030 (new NSS acquisitions compliant from 1 Jan 2027)",
+            "quantum_vulnerable": "CNSA 2.0: networking equipment (routers, VPNs) and firmware signing use CNSA 2.0 "
+                                  "algorithms exclusively by 2030 (new NSS acquisitions compliant from 1 Jan 2027)",
+            "unknown": "Algorithm not recognised: review manually",
+        },
+    },
+    "nist-ir-8547": {
+        "label": "NIST IR 8547 (draft) transition to PQC",
+        "deadlines": {"classical_weak": "now", "below_baseline": "2030", "kem_below_baseline": "review",
+                      "quantum_vulnerable_112": "2030", "quantum_vulnerable": "2035", "unknown": "review"},
+        "basis": {
+            "classical_weak": "Classically broken or weak today",
+            "below_baseline": "112-bit security strength: deprecated after 2030",
+            "kem_below_baseline": "ML-KEM-512 is allowed (category 1); IR 8547 recommends ML-KEM-768 as the default",
+            "quantum_vulnerable_112": "NIST IR 8547: quantum-vulnerable algorithms at 112-bit strength (e.g. RSA-2048, "
+                                      "DH-2048) deprecated after 2030, disallowed after 2035",
+            "quantum_vulnerable": "NIST IR 8547: quantum-vulnerable algorithms disallowed after 2035",
+            "unknown": "Algorithm not recognised: review manually",
+        },
+    },
+}
+
+
+def _baseline(policy):
+    """The scoring baseline from cbom_policy.baseline (default CNSA 2.0), with any deadline overrides."""
+    pol = policy or {}
+    name = str(pol.get("baseline") or "cnsa2").lower()
+    if name not in _BASELINES:
+        raise AnsibleFilterError("cbom_policy.baseline must be one of %s, not %r" % (", ".join(_BASELINES), name))
+    b = _BASELINES[name]
+    return {"name": name, "label": b["label"], "basis": b["basis"],
+            "deadlines": dict(b["deadlines"], **{k: str(v) for k, v in (pol.get("deadlines") or {}).items()})}
+
+
+def _assess(info, base):
+    """Adjust one algorithm's risk for the baseline and add compliance, target date and its basis."""
+    d = dict(info)
+    key, name = d.get("key") or "", base["name"]
+    kem = re.search(r"ML-KEM-(512|768|1024)$", key)
+    cat = None
+    if name == "cnsa2":
+        d["compliance"] = d["cnsa2"]
+        if kem and kem.group(1) != "1024" and d["risk"] == "low":
+            d.update(risk="medium", replacement="ML-KEM-1024 (FIPS 203)")
+    else:
+        sym = d["primitive"] in ("block-cipher", "ae", "hash", "mac")
+        if d["risk"] == "critical":
+            d["compliance"] = "disallowed"
+        elif d["qvuln"]:
+            d["compliance"] = ("deprecated after 2030, disallowed after 2035" if (d["classical"] or 112) <= 112
+                               else "disallowed after 2035")
+        elif sym and d["threat"] == "grover" and (d["classical"] or 0) >= 128:
+            d.update(risk="low", threat="none", replacement=None, compliance="approved")
+        elif sym and d["threat"] == "grover":
+            d["compliance"] = "deprecated after 2030"
+        elif kem:
+            d["compliance"] = "approved" if kem.group(1) != "512" else "approved (category 1)"
+        elif d["threat"] == "unknown":
+            d["compliance"] = "review"
+        elif d["risk"] == "low":
+            d["compliance"] = "approved"
+        else:
+            d["compliance"] = "not NIST-approved"
+    if d["risk"] == "critical":
+        cat = "classical_weak"
+    elif d["qvuln"]:
+        cat = "quantum_vulnerable_112" if (d["classical"] or 112) <= 112 else "quantum_vulnerable"
+    elif d["risk"] == "medium":
+        cat = "unknown" if d["threat"] == "unknown" else "kem_below_baseline" if kem else "below_baseline"
+    d["deadline"] = base["deadlines"].get(cat) if cat else None
+    d["deadline_basis"] = base["basis"].get(cat) if cat else None
+    d["baseline"] = name
+    return d
+
+
+def _deadline_order(value):
+    """Sort key for target dates: now < years < review < none."""
+    v = str(value or "")
+    return (0, "") if v == "now" else (1, v) if v[:4].isdigit() else (2, v) if v else (3, "")
+
+
 _SSH_HASH = {"sha1": "SHA-1", "sha256": "SHA-256", "sha512": "SHA-512", "sha384": "SHA-384"}
 _DH_GROUP = {"1": "DH-MODP-768", "2": "DH-MODP-1024", "5": "DH-MODP-1536", "14": "DH-MODP-2048",
              "15": "DH-MODP-3072", "16": "DH-MODP-4096", "17": "DH-MODP-6144", "18": "DH-MODP-8192",
@@ -998,7 +1091,9 @@ def _alg_component(info, ref, contexts, platform):
     return {
         "type": "cryptographic-asset", "bom-ref": ref, "name": info["name"], "cryptoProperties": cp,
         "properties": _props(risk=info["risk"], quantum_vulnerable=info["qvuln"], quantum_threat=info["threat"],
-                             cnsa2=info["cnsa2"], recommended_replacement=info["replacement"], used_in=contexts),
+                             cnsa2=info["cnsa2"], baseline=info.get("baseline"), compliance=info.get("compliance"),
+                             target_date=info.get("deadline"), target_date_basis=info.get("deadline_basis"),
+                             recommended_replacement=info["replacement"], used_in=contexts),
     }
 
 
@@ -1008,12 +1103,18 @@ def _build_host(host, data, policy, toggles):
     device_ref = "device/" + _slug(host)
     algs, comps, deps, findings = {}, [], {}, []
     seen = set()
+    base = _baseline(policy)
+    cnsa2_base = _baseline({"baseline": "cnsa2"})
+    cnsa2_gaps = []  # kept so the summary can always say whether the host meets CNSA 2.0
 
     def use(key, context, asset_ref, role, path="config"):
         if key.startswith("UNKNOWN:"):
             info = dict(_info("__unknown__"), name="Unknown (%s)" % key.split(":", 1)[1], key=key)
         else:
             info = _info(key)
+        if _assess(info, cnsa2_base)["risk"] in ("critical", "high", "medium"):
+            cnsa2_gaps.append(key)
+        info = _assess(info, base)
         ref = "crypto/algorithm/" + _slug(key)
         entry = algs.setdefault(key, {"info": info, "ref": ref, "contexts": []})
         where = "%s [%s]" % (context, role) if role else context
@@ -1026,6 +1127,8 @@ def _build_host(host, data, policy, toggles):
             seen.add((context, key))
             findings.append({"risk": info["risk"], "asset": context, "algorithm": info["name"], "role": role,
                              "quantum_vulnerable": info["qvuln"], "threat": info["threat"], "cnsa2": info["cnsa2"],
+                             "compliance": info["compliance"], "target_date": info["deadline"],
+                             "target_date_basis": info["deadline_basis"],
                              "replacement": info["replacement"], "remediation_path": path})
         return ref
 
@@ -1043,9 +1146,11 @@ def _build_host(host, data, policy, toggles):
         return comp
 
     def issue(risk, context, message, replacement, path, qv=False):
+        cnsa2_gaps.append(message)
         findings.append({"risk": risk, "asset": context, "algorithm": message, "role": None, "quantum_vulnerable": qv,
                          "threat": "classical-weak", "cnsa2": "not-approved", "replacement": replacement,
-                         "remediation_path": path})
+                         "compliance": "not-approved", "target_date": base["deadlines"]["classical_weak"],
+                         "target_date_basis": base["basis"]["classical_weak"], "remediation_path": path})
 
     certs_by_tp = {}
     for a in data.get("assets", []):
@@ -1222,7 +1327,8 @@ def _build_host(host, data, policy, toggles):
             "timestamp": _now(),
             "tools": {"components": [{"type": "application", "name": TOOL_NAME, "version": TOOL_VERSION}]},
             "component": device,
-            "properties": _props(collected_at=data.get("collected_at"), commands=data.get("commands_collected")),
+            "properties": _props(collected_at=data.get("collected_at"), commands=data.get("commands_collected"),
+                                 baseline=base["label"]),
         },
         "components": comps,
         "dependencies": [{"ref": r, "dependsOn": d} for r, d in deps.items() if d],
@@ -1240,7 +1346,10 @@ def _build_host(host, data, policy, toggles):
         "host": host, "hostname": hostname, "model": platform.get("model"), "version": platform.get("version"),
         "algorithms": len(algs), "components": len(comps), "findings": counts,
         "quantum_vulnerable_algorithms": qv, "pqc_mitigations": sorted(a["name"] for a in data.get("assets", []) if a["kind"] == "mitigation"),
-        "cnsa2_ready": not findings, "priority": priority,
+        "cnsa2_ready": not cnsa2_gaps,
+        "baseline": base["label"], "baseline_ready": not findings,
+        "next_target_date": min((f["target_date"] for f in findings if f.get("target_date")), key=_deadline_order, default=None),
+        "priority": priority,
     }
     plan = _plan(host, data, policy, toggles, algs, qv)
     return {"bom": bom, "findings": findings, "summary": summary, "plan": plan}
@@ -1248,12 +1357,16 @@ def _build_host(host, data, policy, toggles):
 
 def _plan(host, data, policy, toggles, algs, qv):
     pol = policy or {}
+    base = _baseline(pol)
     actions = []
 
     def add(aid, title, why, path, toggle=None, atype="manual", lines=None, parents=None, **extra):
         auto = bool(toggle) and bool(toggles.get(toggle)) and atype != "manual"
         act = {"id": aid, "title": title, "why": why, "remediation_path": path, "type": atype, "auto": auto,
                "toggle": "cbom_remediate_" + toggle if toggle else None, "parents": parents or [], "lines": lines or []}
+        if path in ("vendor", "firmware/hardware"):
+            # Waiting on the vendor: give it the baseline's date for quantum-vulnerable crypto on network equipment
+            act.update(target_date=base["deadlines"]["quantum_vulnerable_112"], baseline=base["label"])
         act.update(extra)
         actions.append(act)
 
@@ -1366,7 +1479,7 @@ def _plan(host, data, policy, toggles, algs, qv):
                 "peer-coordinated")
         elif p == "ipsec":
             weak = [t for t in a["transforms"] for k, _ in _resolve_ipsec(t)
-                    if _info(k)["risk"] != "low" or k.startswith("UNKNOWN:")]
+                    if _assess(_info(k), base)["risk"] != "low" or k.startswith("UNKNOWN:")]
             if not weak:
                 continue
             if a["transform_set"] in replaced["transform_sets"] or (a.get("default") and replaced["default"]):
@@ -1386,7 +1499,7 @@ def _plan(host, data, policy, toggles, algs, qv):
                 add("snmp-communities", "Remove SNMPv1/v2c communities (%d)" % a["communities"],
                     "Community strings are sent in cleartext.", "manual",
                     suggested=["no snmp-server community <COMMUNITY>"])
-            elif any(_info(k)["risk"] != "low" for k, _ in _resolve_snmp(a.get("auth"), a.get("priv"))):
+            elif any(_assess(_info(k), base)["risk"] != "low" for k, _ in _resolve_snmp(a.get("auth"), a.get("priv"))):
                 add("snmp-" + _slug(a["user"]), "Move SNMPv3 user %s to SHA-2 auth and AES-256 privacy" % a["user"],
                     "auth=%s priv=%s" % (a.get("auth"), a.get("priv")), "manual",
                     suggested=["snmp-server user %s %s v3 auth sha-2 256 <AUTH-PASS> priv aes 256 <PRIV-PASS>"

@@ -1,12 +1,12 @@
-# Router CBOM - initial (2026-12-15T15:26:51Z)
+# Router CBOM - initial (2026-12-15T20:25:58Z)
 
 CycloneDX 1.6 (ECMA-424) cryptographic bills of materials, one per router
 (`<host>.cdx.json`), with findings and the remediation plan in `<host>.plan.json`.
 
 | Router | Model | IOS-XE | Priority | Critical | High | Medium | Quantum-vulnerable | CNSA 2.0 ready |
 |---|---|---|---|---|---|---|---|---|
-| pqc_rtr1 | C8000V | 26.02.01 | P1 - classically weak crypto, fix now | 1 | 23 | 12 | DH-MODP-2048, DH-MODP-4096, ECDH-P256, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, SHA256 with RSA, SHA512 with RSA, X25519 | False |
-| pqc_rtr2 | C8000V | 26.02.01 | P1 - classically weak crypto, fix now | 1 | 23 | 12 | DH-MODP-2048, DH-MODP-4096, ECDH-P256, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, SHA256 with RSA, SHA512 with RSA, X25519 | False |
+| pqc_rtr1 | C8000V | 26.02.01 | P2 - quantum harvest-now-decrypt-later exposure | 0 | 23 | 12 | DH-MODP-2048, DH-MODP-4096, ECDH-P256, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, SHA256 with RSA, SHA512 with RSA, X25519 | False |
+| pqc_rtr2 | C8000V | 26.02.01 | P2 - quantum harvest-now-decrypt-later exposure | 0 | 23 | 12 | DH-MODP-2048, DH-MODP-4096, ECDH-P256, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, SHA256 with RSA, SHA512 with RSA, X25519 | False |
 
 Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH < 2048, cleartext);
 **high** = quantum-vulnerable asymmetric crypto (RSA, ECDSA, ECDH, DH: broken by Shor's algorithm);
@@ -14,14 +14,13 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
 
 ## pqc_rtr1
 
-**Priority:** P1 - classically weak crypto, fix now  
+**Priority:** P2 - quantum harvest-now-decrypt-later exposure  
 **PQC mitigations in place:** none
 
 ### Findings
 
 | Risk | Where | Algorithm | Use | Quantum | CNSA 2.0 | Replace with |
 |---|---|---|---|---|---|---|
-| critical | username admin password | Plaintext / no cryptography | type 0 | classical-weak | not-approved | Use an encrypted, authenticated protocol |
 | high | CA Certificate SLA-TrustPoint Trustpool | RSA-2048 | subject public key | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | CA Certificate SLA-TrustPoint Trustpool | SHA256 with RSA | certificate signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | IKEv2 proposal LEGACY-PROP | DH-MODP-2048 | ke (group 14) | vulnerable (shor) | not-approved | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
@@ -113,12 +112,6 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
   ip ssh server algorithm hostkey rsa-sha2-512 rsa-sha2-256
   ip ssh server algorithm publickey ecdsa-sha2-nistp384 rsa-sha2-512
   ```
-- **Re-hash username admin password with scrypt (type 9)** (manual, manual)  
-  Stored as type 0 (Plaintext / no cryptography). IOS rejects adding a secret while the password exists, so remove and re-create the user from a second session (or console) and test a new login before closing it. Type 0 users are re-created automatically by discovery (cbom_discover_fix_user_secrets).
-  ```
-  no username admin
-  username admin privilege 15 algorithm-type scrypt secret <PASSWORD>
-  ```
 - **Keep Cisco's built-in CA Certificate SLA-TrustPoint Trustpool (cn=Cisco Licensing Root CA, o=Cisco): it can't be re-enrolled** (vendor, manual)  
   Key rsaEncryption 2048 bits, signature SHA256 with RSA Encryption. This is a Cisco trust anchor shipped with IOS-XE (SLA-TrustPoint is used by Smart Licensing). The router can't re-enroll or re-key it, and removing it breaks the features that rely on it. Cisco replaces it through software updates: track it under the firmware/hardware action.
 - **Delete unused RSA key R1.example.com (2048 bits)** (config, automatic after approval, toggle `cbom_remediate_unused_keys`)  
@@ -131,14 +124,13 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
 
 ## pqc_rtr2
 
-**Priority:** P1 - classically weak crypto, fix now  
+**Priority:** P2 - quantum harvest-now-decrypt-later exposure  
 **PQC mitigations in place:** none
 
 ### Findings
 
 | Risk | Where | Algorithm | Use | Quantum | CNSA 2.0 | Replace with |
 |---|---|---|---|---|---|---|
-| critical | username admin password | Plaintext / no cryptography | type 0 | classical-weak | not-approved | Use an encrypted, authenticated protocol |
 | high | CA Certificate SLA-TrustPoint Trustpool | RSA-2048 | subject public key | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | CA Certificate SLA-TrustPoint Trustpool | SHA256 with RSA | certificate signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | IKEv2 proposal LEGACY-PROP | DH-MODP-2048 | ke (group 14) | vulnerable (shor) | not-approved | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
@@ -229,12 +221,6 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
   ip ssh server algorithm kex ecdh-sha2-nistp384
   ip ssh server algorithm hostkey rsa-sha2-512 rsa-sha2-256
   ip ssh server algorithm publickey ecdsa-sha2-nistp384 rsa-sha2-512
-  ```
-- **Re-hash username admin password with scrypt (type 9)** (manual, manual)  
-  Stored as type 0 (Plaintext / no cryptography). IOS rejects adding a secret while the password exists, so remove and re-create the user from a second session (or console) and test a new login before closing it. Type 0 users are re-created automatically by discovery (cbom_discover_fix_user_secrets).
-  ```
-  no username admin
-  username admin privilege 15 algorithm-type scrypt secret <PASSWORD>
   ```
 - **Keep Cisco's built-in CA Certificate SLA-TrustPoint Trustpool (cn=Cisco Licensing Root CA, o=Cisco): it can't be re-enrolled** (vendor, manual)  
   Key rsaEncryption 2048 bits, signature SHA256 with RSA Encryption. This is a Cisco trust anchor shipped with IOS-XE (SLA-TrustPoint is used by Smart Licensing). The router can't re-enroll or re-key it, and removing it breaks the features that rely on it. Cisco replaces it through software updates: track it under the firmware/hardware action.
