@@ -228,7 +228,7 @@ crypto ikev2 proposal PQC-PROP
  encryption aes-cbc-256
  integrity sha512
  group 20
- pqc mlkem768
+ pqc mlkem1024
 crypto ikev2 profile PQC-PROF
  match identity remote address 10.0.0.2 255.255.255.255
  authentication remote pre-share
@@ -256,8 +256,12 @@ no crypto ikev2 proposal LEGACY-PROP
 ```
 
 - Names, algorithms, PFS and the IKE fragmentation MTU are set in `cbom_policy.pqc_vpn`
-  (`group_vars/all/cbom.yml`). `pqc_optional: true` renders `pqc mlkem768 optional` (classical
-  fallback), which the CBOM still flags.
+  (`group_vars/all/cbom.yml`). The default KEM is `pqc: mlkem1024`, which CNSA 2.0 requires. `pqc_optional: true` renders
+  `pqc mlkem1024 optional` (classical fallback), which the CBOM still flags.
+- A tunnel counts as done only when every proposal its IKEv2 policies offer uses exactly the
+  policy's KEM, with PQC mandatory. A tunnel already on another ML-KEM (for example ML-KEM-768) is
+  migrated too: an existing `PQC-PROP` gets `no pqc` and then `pqc mlkem1024`, and other proposals'
+  policies are removed like the classical ones.
 - The classical IKEv2 policies are removed so IKE can't fall back to them, along with the replaced
   objects that nothing else references (`remove_legacy`). If the router has crypto maps, the
   policies are kept, because those VPNs aren't migrated.
@@ -270,8 +274,9 @@ no crypto ikev2 proposal LEGACY-PROP
   objects it replaces are left out of the plan. With `cbom_remediate_pqc_vpn=false` the migration
   is listed as a manual action and the other actions come back.
 - In the CBOM, a proposal with `pqc` gets a hybrid key-exchange algorithm (for example
-  `ECDH-P384+ML-KEM-768`, risk `low`, quantum level 3) instead of a quantum-vulnerable DH group,
-  and shows under **PQC mitigations**. CNSA 2.0 itself specifies ML-KEM-1024.
+  `ECDH-P384+ML-KEM-1024`, risk `low`, quantum level 5) instead of a quantum-vulnerable DH group,
+  and shows under **PQC mitigations**. ML-KEM-1024 is tagged CNSA 2.0 `approved`; ML-KEM-768 (level 3)
+  is tagged `not-approved (CNSA 2.0 requires ML-KEM-1024)`.
 
 ### Validate: is the VPN working?
 
@@ -313,12 +318,35 @@ only on the Cisco 8000 Series Secure Routers platforms in the autonomous mode."*
   crypto offload engine that handles PQC) on **IOS XE 26.1 or later**: supported. Cisco's
   [lab blog](https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9)
   uses a C8235-G2 on IOS XE 26.2 with the Advantage license. The guide doesn't list exact models,
-  so check yours with Cisco.
+  so check yours with Cisco. The guide lists `mlkem512`, `mlkem768` and `mlkem1024`.
 - **Catalyst 8000 Edge** (Catalyst 8300/8500 and the virtual **C8000V**, including the
   `cat8kv_pqc` image in `pqc/`): not on the list. The C8000V on 26.02.1 has the `pqc` command,
   but `pqc mlkem768` prints `Warning!! IKEv2 PQC is not supported on this platform.` and the line
   is dropped. `show crypto ikev2 proposal` shows `PQC Key Exchange: none`. None of the Cisco
   sources lists a virtual router as supporting IKEv2 ML-KEM.
+
+#### Running the same playbooks on a C8235-G2 (or another 8000 Series Secure Router)
+
+Nothing is platform-specific in the playbooks, so the same workflow runs on both:
+
+1. Add the routers to the `pqc_routers` group (or set `cbom_target`) with
+   `ansible_network_os: cisco.ios.ios` and `ansible_connection: ansible.netcommon.network_cli`, and
+   make sure the AAP credential can log in. Both ends of each tunnel must be in the same run.
+2. On the router, check `pqc ?` under a test `crypto ikev2 proposal` lists `mlkem1024` and doesn't
+   print the "not supported" warning. Cisco's lab used the Advantage license.
+3. Run the workflow. Remediation reads the proposal back. If `show crypto ikev2 proposal` shows a
+   different ML-KEM than the policy's, it says so (and fails with `cbom_remediate_strict: true`).
+   `pqc_validate` (post) checks the config uses exactly the policy's ML-KEM and reports the
+   `PQC Key Exchange` the SA negotiated. Set `pqc_validate_require_sa_pqc: true` to also require
+   ML-KEM in `show crypto ikev2 sa detailed`.
+
+**Mixed tunnels don't work.** A tunnel between an 8000 Series Secure Router and a C8000V can't come
+up with mandatory ML-KEM: the C8000V drops the `pqc` line and the supported end insists on it.
+Remediation warns when one run has both kinds of router, and `pqc_validate` (post) shows the
+tunnel down. Either keep both ends on supported hardware, set `cbom_policy.pqc_vpn.pqc_optional:
+true` (classical fallback, flagged in the CBOM), or leave the unsupported routers out of
+`cbom_target`. On a C8000V, the `pqc-vpn` action's explanation includes this warning before you
+approve.
 
 What the playbooks do on a platform without support:
 
@@ -330,7 +358,7 @@ What the playbooks do on a platform without support:
 - Set `cbom_remediate_strict: true` to fail instead. A dropped PQC line then rolls back to the
   saved running config before re-keying.
 - To skip the migration entirely, set `cbom_remediate_pqc_vpn: false`.
-- To check a router by hand, enter `pqc mlkem768` under a test `crypto ikev2 proposal` and look for
+- To check a router by hand, enter `pqc mlkem1024` under a test `crypto ikev2 proposal` and look for
   that warning.
 
 The PQC VPN migration runs as its own step after the other actions. If any router in the run
@@ -366,9 +394,13 @@ quantum-vulnerable. Replacing them with ML-KEM / ML-DSA needs vendor firmware su
 new hardware. That is why every router with RSA/ECDSA/ECDH/DH left gets a **firmware/hardware**
 action. Use it to track against:
 
-- **NSA CNSA 2.0**: traditional networking equipment (VPNs, routers) should *support and prefer*
-  CNSA 2.0 algorithms by **2026** and use them *exclusively* by **2030**. Software/firmware signing:
-  prefer by 2025, exclusive by 2030.
+- **NSA CNSA 2.0**: new National Security System (NSS) equipment acquisitions should be CNSA 2.0
+  compliant from **1 January 2027**. Networking equipment (routers, switches, VPNs) and
+  software/firmware signing: CNSA 2.0 *exclusively* by **2030**. Operating systems, web browsers,
+  servers and cloud services, and traditional IT: by **2033**. CNSA 2.0 algorithms: ML-KEM-1024,
+  ML-DSA-87, LMS/XMSS for firmware signing, AES-256, SHA-384/512. A C8000V can't do CNSA 2.0 key
+  exchange, so it doesn't meet the 2027 acquisition rule. 8000 Series Secure Routers do for IKEv2,
+  but SSH, certificates and host keys are still RSA/ECDSA on IOS-XE.
 - **NIST IR 8547** (draft): quantum-vulnerable algorithms *deprecated* after **2030** and
   *disallowed* after **2035**. PQC standards: FIPS 203 (ML-KEM), 204 (ML-DSA), 205 (SLH-DSA).
 
@@ -447,7 +479,7 @@ Reports are written to `/tmp/cbom_reports/<stage>/`. They are published to Gitea
 
 ## 8. Known limits
 
-- `pqc-vpn` uses the IOS-XE `pqc mlkem768` keyword under `crypto ikev2 proposal`, which only takes
+- `pqc-vpn` uses the IOS-XE `pqc mlkem1024` keyword under `crypto ikev2 proposal`, which only takes
   effect on Cisco 8000 Series Secure Routers (IOS XE 26.1+). On Catalyst 8000 Edge / C8000V it is
   dropped (see "Which platforms support IKEv2 ML-KEM"). Adjust `cbom_policy.pqc_vpn` for other KEMs.
   It handles static tunnel interfaces with `tunnel protection`; crypto maps and DMVPN aren't migrated.

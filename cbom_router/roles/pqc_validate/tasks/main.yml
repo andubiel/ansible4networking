@@ -105,6 +105,11 @@
       ipsec_profile: "{{ item.ipsec_profile }}"
       ike_proposals: "{{ item.proposals }}"
       config_pqc: "{{ item.pqc }}"
+      ike_kems: "{{ item.kems | default([]) }}"
+      config_kem_ok: >-
+        {{ item.pqc | bool and (item.kems | default([]) | sort)
+           == ([cbom_policy.pqc_vpn.pqc | default('mlkem1024')] | flatten | sort) }}
+      sa_kem: "{{ pqc_detail_out | regex_findall('(?i)PQC Key Exchange\\s*:\\s*(\\S+)') | unique | join(', ') or 'n/a' }}"
       ike_sa_ready: "{{ pqc_ike_out is search((item.destination | regex_escape) ~ '/\\d+\\s+\\S+\\s+READY') }}"
       ike_algorithms: "{{ pqc_detail_out | regex_findall('Encr:.*') | first | default('n/a') | trim }}"
       sa_pqc_seen: "{{ pqc_detail_out is search(pqc_validate_sa_pqc_regex) }}"
@@ -120,8 +125,8 @@
       IKEv2 SA {{ 'READY' if item.ike_sa_ready | bool else 'NOT READY' }},
       ping {{ item.ping_success }}%, ESP encaps/decaps {{ item.pkts_encaps }}/{{ item.pkts_decaps }},
       proposals {{ item.ike_proposals | join(',') or 'IOS default' }}
-      ({{ 'hybrid ML-KEM' if item.config_pqc | bool else 'classical only' }}),
-      negotiated: {{ item.ike_algorithms }}{{ ' [ML-KEM seen in SA]' if item.sa_pqc_seen | bool else '' }}
+      ({{ ('hybrid ' ~ (item.ike_kems | join('/') | upper)) if item.config_pqc | bool else 'classical only' }}),
+      negotiated: {{ item.ike_algorithms }}, SA PQC key exchange: {{ item.sa_kem }}
   loop: "{{ pqc_validate_result }}"
   loop_control:
     label: "{{ item.interface }}"
@@ -170,21 +175,22 @@
     label: "{{ item.interface }}"
   when:
     - pqc_validate_require_pqc | bool
-    - not (item.config_pqc | bool) or (pqc_validate_require_sa_pqc | bool and not (item.sa_pqc_seen | bool))
+    - not (item.config_kem_ok | bool) or (pqc_validate_require_sa_pqc | bool and not (item.sa_pqc_seen | bool))
 
 - name: Explain why the VPN is not post-quantum
   ansible.builtin.debug:
     msg:
       - >-
         {{ inventory_hostname }} {{ item.interface }} still negotiates classical-only IKEv2
-        (proposals: {{ item.ike_proposals | join(', ') or 'IOS default' }}, hybrid ML-KEM in config: {{ item.config_pqc }},
+        or a different ML-KEM than the policy's {{ [cbom_policy.pqc_vpn.pqc | default('mlkem1024')] | flatten | join('/') }}
+        (proposals: {{ item.ike_proposals | join(', ') or 'IOS default' }}, ML-KEM in config: {{ item.ike_kems | join('/') or 'none' }},
         ML-KEM in SA: {{ item.sa_pqc_seen }}). The VPN is up; the job continues
         (set pqc_validate_strict=true or cbom_remediate_strict=true to fail).
       - "show crypto ikev2 proposal: {{ pqc_kex_lines | join(' | ') or 'no output' }}"
       - >-
         {{ 'PQC Key Exchange is none: this IOS-XE platform/release has no IKEv2 PQC support and drops
         the pqc line (configuring it by hand prints "IKEv2 PQC is not supported on this platform").
-        Use an image with IKEv2 ML-KEM support, or set cbom_remediate_pqc_vpn=false.'
+        Use Cisco 8000 Series Secure Routers (IOS XE 26.1+), or set cbom_remediate_pqc_vpn=false.'
         if pqc_kex_lines | select('search', '(?i)PQC Key Exchange\s*:\s*none') | list | length > 0
         else 'Check that cbom_remediate ran the pqc-vpn action on both routers.' }}
   loop: "{{ pqc_not_pqc }}"

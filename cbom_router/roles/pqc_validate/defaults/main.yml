@@ -4,18 +4,20 @@
 #        PQC VPN migration was enabled (cbom_remediate_pqc_vpn)
 pqc_validate_stage: pre
 
-# Fail if a tunnel's IKEv2 policies offer any proposal without ML-KEM (checked from the running config)
+# Require every proposal a tunnel's IKEv2 policies offer to use exactly the policy's ML-KEM
+# (cbom_policy.pqc_vpn.pqc, ML-KEM-1024 for CNSA 2.0), checked from the running config
 pqc_validate_require_pqc: "{{ pqc_validate_stage == 'post' and (cbom_remediate_pqc_vpn | default(false) | bool) }}"
 
 # false (default): if pqc_validate_require_pqc is on but the VPN is still classical-only (for example
-# the router dropped 'pqc mlkem768' because the platform has no IKEv2 PQC support), explain why and
+# the router dropped the pqc line because the platform has no IKEv2 PQC support), explain why and
 # pass. true: fail the job. A VPN that is down always fails. Follows cbom_remediate_strict.
 pqc_validate_strict: "{{ cbom_remediate_strict | default(false) }}"
 
 # Also require an ML-KEM indicator in 'show crypto ikev2 sa detailed'. Off by default because the
 # wording of that output depends on the IOS-XE release; the match is always reported either way.
 pqc_validate_require_sa_pqc: false
-pqc_validate_sa_pqc_regex: "(?i)ml-?kem|pqc"
+# Matches e.g. "PQC Key Exchange: ML-KEM-1024" but not "PQC Key Exchange: none"
+pqc_validate_sa_pqc_regex: "(?i)ml-?kem-?(512|768|1024)"
 
 # Ping the peer's tunnel address through the tunnel
 pqc_validate_ping_count: 5

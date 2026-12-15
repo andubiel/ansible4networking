@@ -46,13 +46,16 @@ cbom_policy:
     encryption: [aes-cbc-256]
     integrity: [sha512]
     group: [20]
-    pqc: mlkem768
-    # true = 'pqc mlkem768 optional' (peers without PQC fall back to classical DH; flagged in the CBOM)
+    # CNSA 2.0 requires ML-KEM-1024 (mlkem768 is NIST level 3, fine for FIPS 203 baselines but not CNSA 2.0).
+    # Tunnels on any other ML-KEM are migrated to this one. Check 'pqc ?' under a proposal on your release.
+    pqc: mlkem1024
+    # true = 'pqc mlkem1024 optional' (peers without PQC fall back to classical DH; flagged in the CBOM).
+    # Needed for tunnels between a supported router and one without IKEv2 PQC (e.g. C8000V).
     pqc_optional: false
     esp: esp-gcm 256
     pfs: true
     pfs_group: ""
-    # ML-KEM makes IKE messages ~1.5 KB larger: fragment IKE at this MTU
+    # ML-KEM-1024 makes IKE messages ~1.5 KB+ larger and can fragment at a 1500-byte MTU: fragment IKE at this MTU
     fragmentation_mtu: 1200
     # Remove the classical IKEv2 policies/proposals and the replaced profiles/transform-sets/keyrings,
     # so IKE can't fall back to them (policies are kept when crypto maps exist)

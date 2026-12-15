@@ -168,7 +168,7 @@
       loop_control:
         label: "{{ item.1.parents | first | default(item.1.lines | first, true) }}"
 
-    # IOS-XE accepts 'pqc mlkem768' on platforms without IKEv2 PQC support, prints only
+    # IOS-XE accepts 'pqc ...' on platforms without IKEv2 PQC support, prints only
     # "Warning!! IKEv2 PQC is not supported on this platform." and drops the line. ios_config doesn't
     # treat that as an error, so read the proposal back.
     - name: PQC VPN - read back the new proposal
@@ -180,27 +180,49 @@
       register: cbom_pqc_readback
       when: not ansible_check_mode
 
-    - name: PQC VPN - start with no dropped proposals
+    - name: PQC VPN - start with no proposal problems
       ansible.builtin.set_fact:
         cbom_pqc_dropped: []
 
-    - name: PQC VPN - find proposals the router dropped ML-KEM from
+    # 'unsupported': PQC Key Exchange is none/missing (the platform dropped the pqc line).
+    # 'mismatch': it shows a different ML-KEM than the policy asks for (e.g. 768 instead of 1024).
+    # Output this check can't read is only reported, never treated as a failure.
+    - name: PQC VPN - compare each proposal with the policy's ML-KEM
       ansible.builtin.set_fact:
-        cbom_pqc_dropped: "{{ cbom_pqc_dropped + [item] }}"
+        cbom_pqc_dropped: >-
+          {{ cbom_pqc_dropped + [item | combine({'reason': 'unsupported' if cbom_kex_val in ['', 'none'] else 'mismatch',
+                                                  'kex': cbom_kex_val})]
+             if (cbom_kex_val in ['', 'none'] or (cbom_found | length > 0 and cbom_found | sort != cbom_want | sort))
+             else cbom_pqc_dropped }}
       loop: "{{ cbom_pqc_readback.results | default([]) | rejectattr('skipped', 'defined') | list }}"
       loop_control:
         label: "{{ item.item.proposal | default('pqc-vpn') }}"
-      when: >-
-        item.stdout[0] is not search('PQC Key Exchange[ \t]*:[ \t]*\S')
-        or item.stdout[0] is search('PQC Key Exchange[ \t]*:[ \t]*none')
+      vars:
+        cbom_kex_val: >-
+          {{ item.stdout[0] | regex_search('PQC Key Exchange[^\n]*') | default('', true)
+             | regex_replace('^PQC Key Exchange[ \t]*:[ \t]*', '') | trim | lower }}
+        cbom_found: >-
+          {{ cbom_kex_val | regex_replace('[^a-z0-9]', '') | regex_findall('mlkem(?:512|768|1024)') | unique }}
+        cbom_want: >-
+          {{ ([item.item.pqc] if item.item.pqc is string else item.item.pqc) | default(['mlkem1024'], true)
+             | map('lower') | map('regex_replace', '[^a-z0-9]', '') | list }}
 
-    - name: PQC VPN - explain why the proposal has no ML-KEM
+    - name: PQC VPN - record whether this router kept ML-KEM
+      ansible.builtin.set_fact:
+        cbom_pqc_status: >-
+          {{ 'unsupported' if cbom_pqc_dropped | selectattr('reason', 'equalto', 'unsupported') | list | length > 0 else 'kept' }}
+
+    - name: PQC VPN - explain proposals without the policy's ML-KEM
       ansible.builtin.debug:
-        msg:
-          - "{{ inventory_hostname }} dropped 'pqc {{ item.item.pqc | default('mlkem768') }}' from IKEv2 proposal {{ item.item.proposal | default('PQC-PROP') }}."
-          - "show crypto ikev2 proposal: {{ item.stdout[0] | regex_search('PQC Key Exchange.*') | default('no PQC Key Exchange field', true) }}"
-          - "This IOS-XE platform/release has no IKEv2 PQC support (configuring it by hand prints 'IKEv2 PQC is not supported on this platform')."
-          - "The tunnels are moved to {{ item.item.proposal | default('PQC-PROP') }} with classical DH only. Use an image with IKEv2 ML-KEM support, or set cbom_remediate_pqc_vpn=false."
+        msg: >-
+          {{ ([inventory_hostname ~ " dropped 'pqc " ~ ([item.item.pqc] | flatten | join(' ')) ~ "' from IKEv2 proposal " ~ item.item.proposal | default('PQC-PROP') ~ ".",
+               "show crypto ikev2 proposal: PQC Key Exchange: " ~ (item.kex or 'no PQC Key Exchange field'),
+               "IKEv2 PQC is only supported on Cisco 8000 Series Secure Routers with IOS XE 26.1+ (this platform prints 'IKEv2 PQC is not supported on this platform').",
+               "The tunnels are moved to " ~ item.item.proposal | default('PQC-PROP') ~ " with classical DH only. Use supported hardware, or set cbom_remediate_pqc_vpn=false."]
+              if item.reason == 'unsupported' else
+              [inventory_hostname ~ ": IKEv2 proposal " ~ item.item.proposal | default('PQC-PROP') ~ " shows PQC Key Exchange: " ~ item.kex
+               ~ ", but the policy asks for " ~ ([item.item.pqc] | flatten | join(' ')) ~ ".",
+               "Check 'pqc ?' under the proposal for the KEMs this release supports, and cbom_policy.pqc_vpn.pqc."]) }}
       loop: "{{ cbom_pqc_dropped }}"
       loop_control:
         label: "{{ item.item.proposal | default('pqc-vpn') }}"
@@ -208,9 +230,9 @@
     - name: PQC VPN - stop and roll back (cbom_remediate_strict)
       ansible.builtin.fail:
         msg: >-
-          {{ inventory_hostname }} dropped the ML-KEM key exchange from IKEv2 proposal(s)
-          {{ cbom_pqc_dropped | map(attribute='item') | map(attribute='proposal', default='PQC-PROP') | join(', ') }}:
-          no IKEv2 PQC support on this platform/release (see the task above).
+          {{ inventory_hostname }}: IKEv2 proposal(s)
+          {{ cbom_pqc_dropped | map(attribute='item') | map(attribute='proposal', default='PQC-PROP') | join(', ') }}
+          don't use the policy's ML-KEM ({{ cbom_pqc_dropped | map(attribute='reason') | unique | join(', ') }}; see the task above).
       when:
         - cbom_pqc_dropped | length > 0
         - cbom_remediate_strict | bool
@@ -250,6 +272,27 @@
              'Rolled back from ' ~ cbom_rollback_file if cbom_rollback is succeeded else
              'ROLLBACK DID NOT COMPLETE (' ~ (cbom_rollback.msg | default('skipped')) ~ '): check the router and run '
              ~ '"configure replace ' ~ cbom_rollback_file ~ ' force" by hand.' }}
+
+# A tunnel between a router that kept mandatory ML-KEM and one that dropped it (e.g. C8235-G2 and
+# C8000V) can't come up: the supported end insists on ML-KEM. pqc_validate (post) will show it down.
+- name: PQC VPN - warn about tunnels between supported and unsupported routers
+  ansible.builtin.debug:
+    msg:
+      - "Kept ML-KEM: {{ cbom_pqc_kept | join(', ') }}. Dropped it (no IKEv2 PQC support): {{ cbom_pqc_unsupported | join(', ') }}."
+      - "Tunnels between these groups won't come up, because the supported end requires ML-KEM. Either move the unsupported routers
+         to Cisco 8000 Series Secure Routers, set cbom_policy.pqc_vpn.pqc_optional: true (classical fallback, flagged in the CBOM),
+         or leave them out of cbom_target."
+  run_once: true
+  when:
+    - not ansible_check_mode
+    - cbom_pqc_kept | length > 0
+    - cbom_pqc_unsupported | length > 0
+  vars:
+    cbom_pqc_ran: "{{ ansible_play_hosts | map('extract', hostvars) | selectattr('cbom_pqc_status', 'defined') | list }}"
+    cbom_pqc_unsupported: >-
+      {{ cbom_pqc_ran | selectattr('cbom_pqc_status', 'equalto', 'unsupported') | map(attribute='inventory_hostname') | list }}
+    cbom_pqc_kept: >-
+      {{ cbom_pqc_ran | selectattr('cbom_pqc_status', 'equalto', 'kept') | map(attribute='inventory_hostname') | list }}
 
 # Deleting a key can't be undone and 'configure replace' doesn't bring keys back, so this runs last,
 # outside the rollback blocks, and only for keys 'show ip ssh' confirms SSH isn't using.
@@ -350,7 +393,7 @@
          + cbom_unresolved | map(attribute='id') | zip(cbom_unresolved | map(attribute='why'))
            | map('join', ': ') | list
          + (['pqc-vpn: the router dropped the pqc line (no IKEv2 PQC support on this platform/release), so the tunnel still negotiates classical DH only.']
-            if cbom_pqc_dropped | default([]) | length > 0 else []) }}
+            if cbom_pqc_status | default('') == 'unsupported' else []) }}
   when:
     - cbom_actions | length > 0
     - not ansible_check_mode

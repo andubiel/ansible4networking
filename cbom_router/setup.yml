@@ -136,10 +136,11 @@ controller_workflows:
           choices:
             - "false"
             - "true"
-        - question_name: Migrate the IPsec VPN to hybrid post-quantum IKEv2 (ML-KEM-768) after approval?
+        - question_name: Migrate the IPsec VPN to hybrid post-quantum IKEv2 (ML-KEM-1024, CNSA 2.0) after approval?
           question_description: >-
             Both tunnel ends are changed in the same run (proposal PQC-PROP: AES-256, SHA-512,
-            group 20 + ML-KEM-768; ESP AES-256-GCM with PFS). The tunnel drops briefly while re-keying.
+            group 20 + ML-KEM-1024; ESP AES-256-GCM with PFS). The tunnel drops briefly while re-keying.
+            Needs Cisco 8000 Series Secure Routers (IOS XE 26.1+); a C8000V keeps classical DH.
           type: multiplechoice
           variable: cbom_remediate_pqc_vpn
           required: true

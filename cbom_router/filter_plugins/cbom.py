@@ -576,6 +576,7 @@ def _parse_vpn(tree):
         # No policy = the IOS default policy/proposal (classical only).
         offered = [x for pol in policies for x in pol["proposals"]]
         t["proposals"] = offered
+        t["kems"] = sorted({k for x in offered for k in proposals.get(x, {}).get("pqc", [])})
         t["pqc"] = bool(offered) and all(proposals.get(x, {}).get("pqc") and not proposals[x]["pqc_optional"]
                                          for x in offered)
         tunnels.append(t)
@@ -1262,7 +1263,7 @@ def _plan(host, data, policy, toggles, algs, qv):
 
     # Post-quantum VPN migration. When it will run automatically, it replaces the classical IKE/IPsec
     # objects, so the per-object hardening and PPK suggestions for those objects are skipped below.
-    vpn_action = _pqc_vpn_action(data.get("vpn") or {}, pol)
+    vpn_action = _pqc_vpn_action(data.get("vpn") or {}, pol, data.get("platform") or {})
     replaced = {"proposals": [], "transform_sets": [], "ikev2_profiles": [], "default": False}
     if vpn_action:
         add(**vpn_action)
@@ -1470,7 +1471,9 @@ def _plan(host, data, policy, toggles, algs, qv):
         add("pqc-platform", "Plan PQC firmware/hardware path for quantum-vulnerable asymmetric crypto",
             "In use: %s. No IOS-XE %s configuration removes RSA/ECDSA/ECDH/DH today. Track Cisco PQC support "
             "(ML-KEM key exchange, ML-DSA/LMS-signed images) for the %s and schedule upgrades or refreshes "
-            "against CNSA 2.0 (networking equipment: prefer by 2026, exclusive by 2030) and NIST IR 8547 "
+            "against CNSA 2.0 (new NSS acquisitions CNSA 2.0 compliant from 1 January 2027; networking equipment and "
+            "software/firmware signing exclusive by 2030; operating systems, web/cloud services and traditional IT "
+            "by 2033) and NIST IR 8547 "
             "(deprecate 2030, disallow 2035)." % (", ".join(qv), pf.get("version") or "", pf.get("model") or "platform"),
             "firmware/hardware")
     return actions
@@ -1480,12 +1483,12 @@ PQC_PSK_TOKEN = "__PQC_PSK__"
 _PQC_VPN_DEFAULTS = {
     "proposal": "PQC-PROP", "policy": "PQC-POL", "keyring": "PQC-KEYS", "ikev2_profile": "PQC-PROF",
     "transform_set": "PQC-TS", "ipsec_profile": "PQC-IPSEC-PROF",
-    "encryption": ["aes-cbc-256"], "integrity": ["sha512"], "group": [20], "pqc": "mlkem768", "pqc_optional": False,
+    "encryption": ["aes-cbc-256"], "integrity": ["sha512"], "group": [20], "pqc": "mlkem1024", "pqc_optional": False,
     "esp": "esp-gcm 256", "pfs": True, "pfs_group": "", "fragmentation_mtu": 1200, "remove_legacy": True,
 }
 
 
-def _pqc_vpn_action(vpn, pol):
+def _pqc_vpn_action(vpn, pol, platform=None):
     """Plan the move of every IPsec tunnel to hybrid ML-KEM IKEv2 (None when already post-quantum).
 
     The result is one action per router with ordered config 'steps' (applied by cbom_remediate),
@@ -1493,11 +1496,20 @@ def _pqc_vpn_action(vpn, pol):
     written as PQC_PSK_TOKEN and substituted from cbom_pqc_vpn_psk at apply time, so it never
     appears in the plan, the reports or the workflow artifacts.
     """
-    tunnels = [t for t in vpn.get("tunnels", []) if not t.get("pqc")]
-    if not tunnels:
-        return None
     cfg = dict(_PQC_VPN_DEFAULTS, **(pol.get("pqc_vpn") or {}))
     lst = lambda v: [str(x) for x in (v if isinstance(v, list) else [v])]  # noqa: E731
+    proposals = vpn.get("proposals", {})
+    want_kems = set(lst(cfg["pqc"]))
+
+    def compliant(name):
+        # Every KEM offered must be one the policy asks for (CNSA 2.0: ML-KEM-1024 only), and PQC must
+        # be mandatory unless the policy itself allows 'optional'.
+        p = proposals.get(name, {})
+        return bool(p.get("pqc")) and set(p["pqc"]) <= want_kems and (cfg.get("pqc_optional") or not p.get("pqc_optional"))
+
+    tunnels = [t for t in vpn.get("tunnels", []) if not (t.get("proposals") and all(compliant(x) for x in t["proposals"]))]
+    if not tunnels:
+        return None
     new = {k: cfg[k] for k in ("proposal", "policy", "keyring", "ikev2_profile", "transform_set", "ipsec_profile")}
     secret, steps = [], []
     peers = []
@@ -1511,11 +1523,14 @@ def _pqc_vpn_action(vpn, pol):
     if cfg.get("fragmentation_mtu"):
         # ML-KEM adds ~1.1-1.5 KB to IKE_SA_INIT/IKE_INTERMEDIATE; fragment instead of relying on IP fragments
         steps.append({"parents": [], "lines": ["crypto ikev2 fragmentation mtu %s" % cfg["fragmentation_mtu"]]})
+    # An existing proposal with this name may already carry another KEM (e.g. ML-KEM-768): clear it first
+    old_kems = proposals.get(new["proposal"], {}).get("pqc") or []
     steps.append({"parents": ["crypto ikev2 proposal " + new["proposal"]],
-                  "lines": ["encryption " + " ".join(lst(cfg["encryption"])),
+                  "lines": (["no pqc"] if old_kems and set(old_kems) != want_kems else []) + [
+                            "encryption " + " ".join(lst(cfg["encryption"])),
                             "integrity " + " ".join(lst(cfg["integrity"])),
                             "group " + " ".join(lst(cfg["group"])),
-                            "pqc %s%s" % (cfg["pqc"], " optional" if cfg.get("pqc_optional") else "")]})
+                            "pqc %s%s" % (" ".join(lst(cfg["pqc"])), " optional" if cfg.get("pqc_optional") else "")]})
     steps.append({"parents": ["crypto ikev2 profile " + new["ikev2_profile"]],
                   "lines": ["match identity remote address %s 255.255.255.255" % addr for _, addr in peers]
                   + ["authentication remote pre-share", "authentication local pre-share",
@@ -1535,9 +1550,8 @@ def _pqc_vpn_action(vpn, pol):
                                     "tunnel protection ipsec profile " + new["ipsec_profile"]]})
 
     # Legacy objects to remove once nothing else references them
-    proposals = vpn.get("proposals", {})
     has_maps = bool(vpn.get("crypto_map_refs", {}).get("transform_sets") or vpn.get("crypto_map_refs", {}).get("ikev2_profiles"))
-    classical = lambda x: not (proposals.get(x, {}).get("pqc") and not proposals[x].get("pqc_optional"))  # noqa: E731
+    classical = lambda x: not compliant(x)  # noqa: E731  (classical, or a KEM the policy doesn't allow)
     # Policies are global: leaving a classical one would let IKE fall back to it. Keep them when crypto
     # maps exist, because those VPNs aren't migrated by this action.
     rm_pol = [] if has_maps else [p for p in vpn.get("policies", []) if p["name"] != new["policy"]
@@ -1574,15 +1588,23 @@ def _pqc_vpn_action(vpn, pol):
     display.append("! then re-key the tunnels: clear crypto session")
     names = ", ".join(t["interface"] for t in tunnels)
     offered = sorted({x for t in tunnels for x in t.get("proposals", [])}) or ["IOS default proposal"]
-    kem = cfg["pqc"].upper().replace("MLKEM", "ML-KEM-")
+    kem = "/".join(k.upper().replace("MLKEM", "ML-KEM-") for k in lst(cfg["pqc"]))
+    upgrade = [t["interface"] for t in tunnels if t.get("kems")]
     return {
         "aid": "pqc-vpn",
         "title": "Migrate the IPsec VPN (%s) to hybrid post-quantum IKEv2: %s + DH group %s, ESP %s" % (
             names, kem, "/".join(lst(cfg["group"])), cfg["esp"]),
-        "why": "IKEv2 on %s negotiates only classical (EC)DH (offered proposals: %s), so recorded traffic can be "
-               "decrypted later by a quantum computer (harvest-now-decrypt-later). Both tunnel ends must be migrated "
-               "together: the tunnel is down until the peer has the same proposal. The pre-shared key comes from "
-               "cbom_pqc_vpn_psk at apply time and is not stored in the plan." % (names, ", ".join(offered)),
+        "why": ("IKEv2 on %s offers %s (proposals: %s), but the policy asks for %s only (CNSA 2.0 requires "
+                "ML-KEM-1024). " % (", ".join(upgrade), "/".join(sorted({k.upper().replace("MLKEM", "ML-KEM-") for t in tunnels for k in t.get("kems", [])})),
+                                     ", ".join(offered), kem) if upgrade and len(upgrade) == len(tunnels) else
+                "IKEv2 on %s negotiates only classical (EC)DH (offered proposals: %s), so recorded traffic can be "
+                "decrypted later by a quantum computer (harvest-now-decrypt-later). " % (names, ", ".join(offered)))
+               + "Both tunnel ends must be migrated together: the tunnel is down until the peer has the same proposal. "
+               "The pre-shared key comes from cbom_pqc_vpn_psk at apply time and is not stored in the plan."
+               + (" WARNING: IKEv2 PQC is only supported on Cisco 8000 Series Secure Routers (IOS XE 26.1+). "
+                  "This %s will drop the pqc line, so the tunnel ends up with classical DH only, and a peer that "
+                  "does support PQC won't be able to bring the tunnel up with it." % (platform or {}).get("model")
+                  if str((platform or {}).get("model") or "").upper().startswith("C8000V") else ""),
         "path": "peer-coordinated", "toggle": "pqc_vpn", "atype": "pqc_vpn", "lines": display,
         "secret_steps": secret, "steps": steps, "exec_after": ["clear crypto session"],
         # cbom_remediate reads this proposal back: IOS-XE takes 'pqc ...' with only a warning and drops it

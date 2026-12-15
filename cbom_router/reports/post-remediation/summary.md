@@ -1,12 +1,12 @@
-# Router CBOM - post-remediation (2026-12-02T22:11:59Z)
+# Router CBOM - post-remediation (2026-12-03T14:38:36Z)
 
 CycloneDX 1.6 (ECMA-424) cryptographic bills of materials, one per router
 (`<host>.cdx.json`), with findings and the remediation plan in `<host>.plan.json`.
 
 | Router | Model | IOS-XE | Priority | Critical | High | Medium | Quantum-vulnerable | CNSA 2.0 ready |
 |---|---|---|---|---|---|---|---|---|
-| pqc_rtr1 | C8000V | 26.02.01 | P1 - classically weak crypto, fix now | 1 | 18 | 3 | DH-MODP-4096, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA | False |
-| pqc_rtr2 | C8000V | 26.02.01 | P1 - classically weak crypto, fix now | 1 | 18 | 3 | DH-MODP-4096, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA | False |
+| pqc_rtr1 | C8000V | 26.02.01 | P2 - quantum harvest-now-decrypt-later exposure | 0 | 11 | 1 | ECDH-P384, ECDSA-P384, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA | False |
+| pqc_rtr2 | C8000V | 26.02.01 | P2 - quantum harvest-now-decrypt-later exposure | 0 | 11 | 1 | ECDH-P384, ECDSA-P384, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA | False |
 
 Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH < 2048, cleartext);
 **high** = quantum-vulnerable asymmetric crypto (RSA, ECDSA, ECDH, DH: broken by Shor's algorithm);
@@ -14,35 +14,25 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
 
 ## pqc_rtr1
 
-**Priority:** P1 - classically weak crypto, fix now  
+**Priority:** P2 - quantum harvest-now-decrypt-later exposure  
 **PQC mitigations in place:** none
 
 ### Findings
 
 | Risk | Where | Algorithm | Use | Quantum | CNSA 2.0 | Replace with |
 |---|---|---|---|---|---|---|
-| critical | username admin password | Plaintext / no cryptography | type 0 | classical-weak | not-approved | Use an encrypted, authenticated protocol |
 | high | CA Certificate SLA-TrustPoint Trustpool | RSA-2048 | subject public key | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | CA Certificate SLA-TrustPoint Trustpool | SHA256 with RSA | certificate signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | IKEv2 proposal PQC-PROP | ECDH-P384 | ke (group 20) | vulnerable (shor) | transitional (CNSA 1.0) | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | RSA key CBOM-SSH-RSA4096 | RSA-4096 | key pair | vulnerable (shor) | transitional (CNSA 1.0) | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
-| high | RSA key R1.example.com | RSA-2048 | key pair | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | RSA key TP-self-signed-1188710259 | RSA-3072 | key pair | vulnerable (shor) | transitional (CNSA 1.0) | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | Router Self-Signed Certificate TP-self-signed-1188710259 | RSA-3072 | subject public key | vulnerable (shor) | transitional (CNSA 1.0) | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | Router Self-Signed Certificate TP-self-signed-1188710259 | SHA512 with RSA | certificate signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | SSH hostkey | RSA-4096 | signature | vulnerable (shor) | transitional (CNSA 1.0) | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | SSH kex | ECDH-P384 | key-exchange | vulnerable (shor) | transitional (CNSA 1.0) | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
-| high | SSH kex | ECDH-P521 | key-exchange | vulnerable (shor) | not-approved | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
-| high | SSH kex | DH-MODP-4096 | key-exchange | vulnerable (shor) | transitional (CNSA 1.0) | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
-| high | SSH publickey | ECDSA-P256 | signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | SSH publickey | ECDSA-P384 | signature | vulnerable (shor) | transitional (CNSA 1.0) | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
-| high | SSH publickey | ECDSA-P521 | signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
-| high | SSH publickey | Ed25519 | signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | SSH publickey | RSA (key size unknown) | signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
-| high | SSH publickey | RSA-2048 | signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | medium | SSH hostkey | SHA-256 | signature-hash | grover | not-approved | SHA-384 or SHA-512 |
-| medium | SSH publickey | SHA-256 | signature-hash | grover | not-approved | SHA-384 or SHA-512 |
-| medium | SSH publickey | Unknown (sk-ecdsa-sha2-nistp256@openssh.com) | publickey | unknown | not-approved | Verify manually |
 
 ### Remediation plan
 
@@ -76,53 +66,32 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
    proposal PQC-PROP
   ! then re-key the tunnels: clear crypto session
   ```
-- **Re-hash username admin password with scrypt (type 9)** (manual, manual)  
-  Stored as type 0 (Plaintext / no cryptography).
-  ```
-  username admin algorithm-type scrypt secret <PASSWORD>
-  ```
-- **Re-enroll CA Certificate SLA-TrustPoint Trustpool with RSA-3072+ or P-384 and SHA-384** (manual, manual)  
-  Key rsaEncryption 2048 bits, signature SHA256 with RSA Encryption.
-  ```
-  crypto pki trustpoint SLA-TrustPoint
-   rsakeypair SLA-TrustPoint 4096
-   hash sha384
-  crypto pki enroll SLA-TrustPoint
-  ```
+- **Keep Cisco's built-in CA Certificate SLA-TrustPoint Trustpool (cn=Cisco Licensing Root CA, o=Cisco): it can't be re-enrolled** (vendor, manual)  
+  Key rsaEncryption 2048 bits, signature SHA256 with RSA Encryption. This is a Cisco trust anchor shipped with IOS-XE (SLA-TrustPoint is used by Smart Licensing). The router can't re-enroll or re-key it, and removing it breaks the features that rely on it. Cisco replaces it through software updates: track it under the firmware/hardware action.
 - **Plan PQC firmware/hardware path for quantum-vulnerable asymmetric crypto** (firmware/hardware, manual)  
-  In use: DH-MODP-4096, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA. No IOS-XE 26.02.01 configuration removes RSA/ECDSA/ECDH/DH today. Track Cisco PQC support (ML-KEM key exchange, ML-DSA/LMS-signed images) for the C8000V and schedule upgrades or refreshes against CNSA 2.0 (networking equipment: prefer by 2026, exclusive by 2030) and NIST IR 8547 (deprecate 2030, disallow 2035).
+  In use: ECDH-P384, ECDSA-P384, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA. No IOS-XE 26.02.01 configuration removes RSA/ECDSA/ECDH/DH today. Track Cisco PQC support (ML-KEM key exchange, ML-DSA/LMS-signed images) for the C8000V and schedule upgrades or refreshes against CNSA 2.0 (networking equipment: prefer by 2026, exclusive by 2030) and NIST IR 8547 (deprecate 2030, disallow 2035).
 
 ## pqc_rtr2
 
-**Priority:** P1 - classically weak crypto, fix now  
+**Priority:** P2 - quantum harvest-now-decrypt-later exposure  
 **PQC mitigations in place:** none
 
 ### Findings
 
 | Risk | Where | Algorithm | Use | Quantum | CNSA 2.0 | Replace with |
 |---|---|---|---|---|---|---|
-| critical | username admin password | Plaintext / no cryptography | type 0 | classical-weak | not-approved | Use an encrypted, authenticated protocol |
 | high | CA Certificate SLA-TrustPoint Trustpool | RSA-2048 | subject public key | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | CA Certificate SLA-TrustPoint Trustpool | SHA256 with RSA | certificate signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | IKEv2 proposal PQC-PROP | ECDH-P384 | ke (group 20) | vulnerable (shor) | transitional (CNSA 1.0) | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | RSA key CBOM-SSH-RSA4096 | RSA-4096 | key pair | vulnerable (shor) | transitional (CNSA 1.0) | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
-| high | RSA key R2.example.com | RSA-2048 | key pair | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | RSA key TP-self-signed-1188710259 | RSA-3072 | key pair | vulnerable (shor) | transitional (CNSA 1.0) | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | Router Self-Signed Certificate TP-self-signed-1188710259 | RSA-3072 | subject public key | vulnerable (shor) | transitional (CNSA 1.0) | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | Router Self-Signed Certificate TP-self-signed-1188710259 | SHA512 with RSA | certificate signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | SSH hostkey | RSA-4096 | signature | vulnerable (shor) | transitional (CNSA 1.0) | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | high | SSH kex | ECDH-P384 | key-exchange | vulnerable (shor) | transitional (CNSA 1.0) | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
-| high | SSH kex | ECDH-P521 | key-exchange | vulnerable (shor) | not-approved | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
-| high | SSH kex | DH-MODP-4096 | key-exchange | vulnerable (shor) | transitional (CNSA 1.0) | ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
-| high | SSH publickey | ECDSA-P256 | signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | SSH publickey | ECDSA-P384 | signature | vulnerable (shor) | transitional (CNSA 1.0) | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
-| high | SSH publickey | ECDSA-P521 | signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
-| high | SSH publickey | Ed25519 | signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing |
 | high | SSH publickey | RSA (key size unknown) | signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
-| high | SSH publickey | RSA-2048 | signature | vulnerable (shor) | not-approved | ML-DSA-87 (FIPS 204) or LMS/XMSS for firmware signing; ML-KEM-1024 (FIPS 203), or hybrid ECDH+ML-KEM during transition |
 | medium | SSH hostkey | SHA-256 | signature-hash | grover | not-approved | SHA-384 or SHA-512 |
-| medium | SSH publickey | SHA-256 | signature-hash | grover | not-approved | SHA-384 or SHA-512 |
-| medium | SSH publickey | Unknown (sk-ecdsa-sha2-nistp256@openssh.com) | publickey | unknown | not-approved | Verify manually |
 
 ### Remediation plan
 
@@ -156,19 +125,8 @@ Risk levels: **critical** = classically weak today (DES/3DES, MD5, SHA-1, RSA/DH
    proposal PQC-PROP
   ! then re-key the tunnels: clear crypto session
   ```
-- **Re-hash username admin password with scrypt (type 9)** (manual, manual)  
-  Stored as type 0 (Plaintext / no cryptography).
-  ```
-  username admin algorithm-type scrypt secret <PASSWORD>
-  ```
-- **Re-enroll CA Certificate SLA-TrustPoint Trustpool with RSA-3072+ or P-384 and SHA-384** (manual, manual)  
-  Key rsaEncryption 2048 bits, signature SHA256 with RSA Encryption.
-  ```
-  crypto pki trustpoint SLA-TrustPoint
-   rsakeypair SLA-TrustPoint 4096
-   hash sha384
-  crypto pki enroll SLA-TrustPoint
-  ```
+- **Keep Cisco's built-in CA Certificate SLA-TrustPoint Trustpool (cn=Cisco Licensing Root CA, o=Cisco): it can't be re-enrolled** (vendor, manual)  
+  Key rsaEncryption 2048 bits, signature SHA256 with RSA Encryption. This is a Cisco trust anchor shipped with IOS-XE (SLA-TrustPoint is used by Smart Licensing). The router can't re-enroll or re-key it, and removing it breaks the features that rely on it. Cisco replaces it through software updates: track it under the firmware/hardware action.
 - **Plan PQC firmware/hardware path for quantum-vulnerable asymmetric crypto** (firmware/hardware, manual)  
-  In use: DH-MODP-4096, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA. No IOS-XE 26.02.01 configuration removes RSA/ECDSA/ECDH/DH today. Track Cisco PQC support (ML-KEM key exchange, ML-DSA/LMS-signed images) for the C8000V and schedule upgrades or refreshes against CNSA 2.0 (networking equipment: prefer by 2026, exclusive by 2030) and NIST IR 8547 (deprecate 2030, disallow 2035).
+  In use: ECDH-P384, ECDSA-P384, RSA (key size unknown), RSA-2048, RSA-3072, RSA-4096, SHA256 with RSA, SHA512 with RSA. No IOS-XE 26.02.01 configuration removes RSA/ECDSA/ECDH/DH today. Track Cisco PQC support (ML-KEM key exchange, ML-DSA/LMS-signed images) for the C8000V and schedule upgrades or refreshes against CNSA 2.0 (networking equipment: prefer by 2026, exclusive by 2030) and NIST IR 8547 (deprecate 2030, disallow 2035).
 
