@@ -1,6 +1,17 @@
 {
   "findings": [
     {
+      "algorithm": "Plaintext / no cryptography",
+      "asset": "username admin password",
+      "cnsa2": "not-approved",
+      "quantum_vulnerable": false,
+      "remediation_path": "manual",
+      "replacement": "Use an encrypted, authenticated protocol",
+      "risk": "critical",
+      "role": "type 0",
+      "threat": "classical-weak"
+    },
+    {
       "algorithm": "RSA-2048",
       "asset": "CA Certificate SLA-TrustPoint Trustpool",
       "cnsa2": "not-approved",
@@ -404,7 +415,7 @@
         " encryption aes-cbc-256",
         " integrity sha512",
         " group 20",
-        " pqc mlkem768",
+        " pqc mlkem1024",
         "crypto ikev2 profile PQC-PROF",
         " match identity remote address 10.0.0.1 255.255.255.255",
         " authentication remote pre-share",
@@ -431,7 +442,7 @@
         "! then re-key the tunnels: clear crypto session"
       ],
       "parents": [],
-      "pqc": "mlkem768",
+      "pqc": "mlkem1024",
       "proposal": "PQC-PROP",
       "remediation_path": "peer-coordinated",
       "replaces": {
@@ -473,7 +484,7 @@
             "encryption aes-cbc-256",
             "integrity sha512",
             "group 20",
-            "pqc mlkem768"
+            "pqc mlkem1024"
           ],
           "parents": [
             "crypto ikev2 proposal PQC-PROP"
@@ -538,7 +549,7 @@
           "parents": []
         }
       ],
-      "title": "Migrate the IPsec VPN (Tunnel0) to hybrid post-quantum IKEv2: ML-KEM-768 + DH group 20, ESP esp-gcm 256",
+      "title": "Migrate the IPsec VPN (Tunnel0) to hybrid post-quantum IKEv2: ML-KEM-1024 + DH group 20, ESP esp-gcm 256",
       "toggle": "cbom_remediate_pqc_vpn",
       "tunnels": [
         {
@@ -548,7 +559,7 @@
         }
       ],
       "type": "pqc_vpn",
-      "why": "IKEv2 on Tunnel0 negotiates only classical (EC)DH (offered proposals: LEGACY-PROP), so recorded traffic can be decrypted later by a quantum computer (harvest-now-decrypt-later). Both tunnel ends must be migrated together: the tunnel is down until the peer has the same proposal. The pre-shared key comes from cbom_pqc_vpn_psk at apply time and is not stored in the plan."
+      "why": "IKEv2 on Tunnel0 negotiates only classical (EC)DH (offered proposals: LEGACY-PROP), so recorded traffic can be decrypted later by a quantum computer (harvest-now-decrypt-later). Both tunnel ends must be migrated together: the tunnel is down until the peer has the same proposal. The pre-shared key comes from cbom_pqc_vpn_psk at apply time and is not stored in the plan. WARNING: IKEv2 PQC is only supported on Cisco 8000 Series Secure Routers (IOS XE 26.1+). This C8000V will drop the pqc line, so the tunnel ends up with classical DH only, and a peer that does support PQC won't be able to bring the tunnel up with it."
     },
     {
       "auto": true,
@@ -584,6 +595,21 @@
     },
     {
       "auto": false,
+      "id": "secret-username-admin-password",
+      "lines": [],
+      "parents": [],
+      "remediation_path": "manual",
+      "suggested": [
+        "no username admin",
+        "username admin privilege 15 algorithm-type scrypt secret <PASSWORD>"
+      ],
+      "title": "Re-hash username admin password with scrypt (type 9)",
+      "toggle": null,
+      "type": "manual",
+      "why": "Stored as type 0 (Plaintext / no cryptography). IOS rejects adding a secret while the password exists, so remove and re-create the user from a second session (or console) and test a new login before closing it. Type 0 users are re-created automatically by discovery (cbom_discover_fix_user_secrets)."
+    },
+    {
+      "auto": false,
       "id": "cert-sla-trustpoint-01",
       "lines": [],
       "parents": [],
@@ -616,7 +642,7 @@
       "title": "Plan PQC firmware/hardware path for quantum-vulnerable asymmetric crypto",
       "toggle": null,
       "type": "manual",
-      "why": "In use: DH-MODP-2048, DH-MODP-4096, ECDH-P256, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, SHA256 with RSA, SHA512 with RSA, X25519. No IOS-XE 26.02.01 configuration removes RSA/ECDSA/ECDH/DH today. Track Cisco PQC support (ML-KEM key exchange, ML-DSA/LMS-signed images) for the C8000V and schedule upgrades or refreshes against CNSA 2.0 (networking equipment: prefer by 2026, exclusive by 2030) and NIST IR 8547 (deprecate 2030, disallow 2035)."
+      "why": "In use: DH-MODP-2048, DH-MODP-4096, ECDH-P256, ECDH-P384, ECDH-P521, ECDSA-P256, ECDSA-P384, ECDSA-P521, Ed25519, RSA (key size unknown), RSA-2048, RSA-3072, SHA256 with RSA, SHA512 with RSA, X25519. No IOS-XE 26.02.01 configuration removes RSA/ECDSA/ECDH/DH today. Track Cisco PQC support (ML-KEM key exchange, ML-DSA/LMS-signed images) for the C8000V and schedule upgrades or refreshes against CNSA 2.0 (new NSS acquisitions CNSA 2.0 compliant from 1 January 2027; networking equipment and software/firmware signing exclusive by 2030; operating systems, web/cloud services and traditional IT by 2033) and NIST IR 8547 (deprecate 2030, disallow 2035)."
     }
   ],
   "summary": {
@@ -624,7 +650,7 @@
     "cnsa2_ready": false,
     "components": 41,
     "findings": {
-      "critical": 0,
+      "critical": 1,
       "high": 23,
       "medium": 12
     },
@@ -632,7 +658,7 @@
     "hostname": "R2",
     "model": "C8000V",
     "pqc_mitigations": [],
-    "priority": "P2 - quantum harvest-now-decrypt-later exposure",
+    "priority": "P1 - classically weak crypto, fix now",
     "quantum_vulnerable_algorithms": [
       "DH-MODP-2048",
       "DH-MODP-4096",

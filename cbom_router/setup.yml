@@ -13,7 +13,8 @@ controller_components:
 
 # Router login for the pqc/ containerlab routers. Workshop Credential can't be used: it also has an
 # SSH key, the routers reject the key, and the SSH library doesn't fall back to the password.
-# LAB-ONLY password: pqc/configs re-creates admin/admin with an scrypt (type 9) secret.
+# LAB-ONLY password: containerlab's c8000v bootstrap creates admin/admin (type 0); CBOM discovery
+# re-creates it with an scrypt (type 9) secret, same password.
 controller_credentials:
   - name: "PQC Router Credential"
     description: "pqc containerlab c8kv routers (lab-only)"
@@ -123,19 +124,19 @@ controller_workflows:
           type: multiplechoice
           variable: cbom_remediate_ike
           required: true
-          default: "false"
+          default: "true"
           choices:
-            - "false"
             - "true"
+            - "false"
         - question_name: Also change IPsec transform-sets after approval?
           question_description: "Peer-coordinated change to esp-gcm 256."
           type: multiplechoice
           variable: cbom_remediate_ipsec
           required: true
-          default: "false"
+          default: "true"
           choices:
-            - "false"
             - "true"
+            - "false"
         - question_name: Migrate the IPsec VPN to hybrid post-quantum IKEv2 (ML-KEM-1024, CNSA 2.0) after approval?
           question_description: >-
             Both tunnel ends are changed in the same run (proposal PQC-PROP: AES-256, SHA-512,

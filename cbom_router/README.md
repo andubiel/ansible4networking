@@ -82,12 +82,14 @@ Hashes, key strings and community strings are never copied into the inventory or
 Before collecting, discovery re-creates every local user that has a plaintext `password 0` (such
 as the `admin` user containerlab's c8000v bootstrap creates) with an scrypt (type 9) secret and the
 **same password**, read from the running config. Nothing is logged. IOS won't add a secret to a
-user that has a password (`Can not have both a user password and a user secret`), so each user is
-removed and re-created in one SSH session:
+user that has a password (`Can not have both a user password and a user secret`), and
+`no username` asks `[confirm]`. So each user is removed and re-created by a small module
+(`roles/cbom_discover/library/cbom_recreate_user.py`) in one config session, answering the prompt.
+Separate `cli_command` tasks can't do this, because `network_cli` sends `end` before every task:
 
 ```
 configure terminal
-no username admin                    ! answers [confirm] if IOS asks
+no username admin                    ! answers [confirm] with y
 username admin privilege 15 algorithm-type scrypt secret <same password>
 end
 ```
@@ -195,7 +197,7 @@ Remediate steps for each router:
 Local user passwords stored as type 7 are left manual (type 0 is fixed by discovery, see section 3). IOS rejects adding a
 `secret` while the password exists (`Can not have both a user password and a user secret`), so
 the user has to be removed and re-created, which is risky to automate over the login being
-changed. The `pqc/` lab configs create `admin` with an scrypt secret from the start.
+changed. In the `pqc/` lab, discovery re-creates the bootstrap's plaintext `admin` user with an scrypt secret.
 
 Even with every automatic action applied, `high` findings remain. Every RSA, ECDSA, Ed25519, ECDH
 and DH algorithm is rated `high` because Shor's algorithm breaks it, and IOS-XE has no ML-DSA or
@@ -433,7 +435,7 @@ the dashboard UI or with `POST /api/metrics/v1/dashboard_reports/filter_sets/`, 
 
 The routers are logged in to with **PQC Router Credential**, not Workshop Credential. Workshop
 Credential also has an SSH key, the routers reject the key, and the SSH library doesn't fall back to
-the password. Its password is `admin`, the lab-only default set in `pqc/configs` (`username admin privilege 15 algorithm-type scrypt secret admin`, which
+the password. Its password is `admin`, the lab-only default from containerlab's c8000v bootstrap (`username admin privilege 15 algorithm-type scrypt secret admin`, which
 replaces the bootstrap's plaintext `password admin`). Change it in AAP if your routers use
 something else; `update_secrets: false` keeps `setup.yml` from overwriting it.
 
