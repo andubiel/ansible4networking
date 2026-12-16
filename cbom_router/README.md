@@ -1,5 +1,7 @@
 # Router PQC CBOM: CycloneDX Cryptographic Bill of Materials for Cisco IOS-XE (c8000v)
 
+📺 **Demo video:** [https://youtu.be/qODwHKI-qHk](https://youtu.be/qODwHKI-qHk)
+
 This demo builds a **Cryptographic Bill of Materials (CBOM)** for Cisco IOS-XE routers (Catalyst
 8000V), flags **quantum-vulnerable** cryptography, and fixes what can safely be fixed in
 configuration today. It runs as an **Ansible Automation Platform workflow** with a human
